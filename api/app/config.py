@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     LITERATURE_FILE_CAP: int = 500
     PRIMARY_FILE_CAP: int = 100
     EXAMPLE_FILE_CAP: int = 10
+    # Stored rows, two per question (user + assistant).
+    INTERROGATION_TURNS_PER_PAPER: int = 40
+    INTERROGATION_TURNS_PER_USER: int = 64
+    INTERROGATION_PAGE_SIZE: int = 20
     UPLOAD_BATCH_SIZE: int = 10
     SPA_UPLOAD_CONCURRENCY: int = 10
     CHUNK_SIZE: int = 1000
