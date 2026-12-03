@@ -1,13 +1,13 @@
 """Per-source budget for sign-up, auth mail, and failed sign-in.
 
-Revision ID: 0004_auth_attempts
-Revises: 0003_split_library_caps
+Revision ID: 0005_auth_attempts
+Revises: 0004_citation_text_length
 """
 
 from alembic import op
 
-revision = "0004_auth_attempts"
-down_revision = "0003_split_library_caps"
+revision = "0005_auth_attempts"
+down_revision = "0004_citation_text_length"
 branch_labels = None
 depends_on = None
 
