@@ -771,7 +771,7 @@ SMTP_FROM=noreply@localhost
 |---|---|---|
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Sole stored/query/SQL `filter_model` string |
 | `MAX_FILE_SIZE` | `10485760` | 10 MiB payload |
-| `MAX_UPLOAD_BODY_BYTES` | `12582912` | 12 MiB = one file + multipart overhead. 413 if `Content-Length` exceeds this |
+| `MAX_UPLOAD_BODY_BYTES` | `12582912` | 12 MiB = one file + multipart overhead. Enforced on every route by `app/body_limit.py`: 413 if `Content-Length` exceeds this, or as soon as a streamed (chunked) body passes it |
 | `REFERENCE_FILE_CAP` | `500` | `count(*)` all statuses |
 | `EXAMPLE_FILE_CAP` | `10` | `count(*)` all statuses |
 | `UPLOAD_BATCH_SIZE` | `10` | Client drop limit only; API accepts one file |

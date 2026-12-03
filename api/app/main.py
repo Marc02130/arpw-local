@@ -2,6 +2,7 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy import text
 
 from app import db
+from app.body_limit import RequestBodyLimitMiddleware
 from app.config import settings
 from app.origin import OriginAllowlistMiddleware
 from app.routers.auth import router as auth_router
@@ -11,6 +12,7 @@ from app.routers.papers import router as papers_router
 from app.routers.citations import router as citations_router
 
 app = FastAPI(title="arpw-local")
+app.add_middleware(RequestBodyLimitMiddleware, max_body_size=settings.MAX_UPLOAD_BODY_BYTES)
 app.add_middleware(OriginAllowlistMiddleware)
 
 if settings.cors_origin_list:
