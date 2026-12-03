@@ -336,7 +336,7 @@ Password hashing: copy RAGged `auth_utils.py` (SHA-256 then bcrypt, dummy hash f
 
 **Confirmed-only dependency:** `get_confirmed_user` = `get_current_user` plus `email_confirmed_at is not None`. All product routers use this. Auth routers that must work unconfirmed (resend) use `get_current_user` or are public.
 
-Minimum password length: **6** (ARPW `src/lib/validateAuth.ts`), enforced in Pydantic and DB is unnecessary if the API is the only writer.
+Minimum password length: **8** on register, login, and reset (ARPW `src/lib/validateAuth.ts`), enforced in Pydantic and DB is unnecessary if the API is the only writer.
 
 #### Email tokens
 
@@ -389,7 +389,7 @@ sequenceDiagram
 | `POST /api/auth/forgot-password` | `{email}`. Always 200 `"If an account exists for … a reset link is on its way."` Send reset mail only for **confirmed** users. Link: `{PUBLIC_APP_URL}/reset-password?token=...`. |
 | `POST /api/auth/reset-password` | `{token, password}`. One-shot. Sets password, marks token used, **sets session cookie**. SPA goes to `/dashboard`. Invalid/expired/used → 400 `"This reset link is invalid or has expired"`. |
 
-Per-source budgets (`auth_attempts`, sliding hour, `app/rate_limit.py`): register, resend, and forgot share `AUTH_EMAIL_RATE_PER_HOUR` per client source; failed logins are capped by `AUTH_LOGIN_FAILURES_PER_HOUR`. The slot is reserved and committed under a Postgres advisory lock **before** bcrypt, the user insert, or mail, so concurrent requests and both workers share one count. Over budget: register/login → **429**; resend/forgot stay 200 and send nothing. Source = the last `X-Forwarded-For` hop when the peer is in `TRUSTED_PROXY_CIDRS` (nginx appends `$remote_addr`), else the peer; IPv6 is keyed by /64.
+Per-source budgets (`auth_attempts`, sliding hour, `app/rate_limit.py`): register, resend, and forgot share `AUTH_EMAIL_RATE_PER_HOUR` per client source; failed logins are capped per client source by `AUTH_LOGIN_FAILURES_PER_HOUR` and per account (the normalised email, registered or not) by `AUTH_LOGIN_ACCOUNT_FAILURES_PER_HOUR`, both 5 by default. A login must hold a slot in both budgets; a successful password check gives its slots back. The slot is reserved and committed under a Postgres advisory lock **before** bcrypt, the user insert, or mail, so concurrent requests and both workers share one count. Over budget: register/login → **429**; resend/forgot stay 200 and send nothing. Source = the last `X-Forwarded-For` hop when the peer is in `TRUSTED_PROXY_CIDRS` (nginx appends `$remote_addr`), else the peer; IPv6 is keyed by /64.
 
 `PUBLIC_APP_URL` default `http://localhost:8082` (used in mail links). CSRF: copy `ragged/api/app/origin.py` as-is. Mutating requests with a **present** `Origin` not in `PUBLIC_ORIGINS` → 403. `localhost` and `127.0.0.1` are distinct origins; default `PUBLIC_ORIGINS` lists `http://localhost:8082` (and `:3001`), not `http://127.0.0.1:8082`. Operator scripts that send `Origin` (`dogfood.py`) must use `DOGFOOD_BASE_URL=http://localhost:8082` or extend the allowlist. **Missing Origin is allowed** (curl, Compose tests). Exempt only `POST /api/auth/login` and `POST /api/auth/register` (RAGged). Do **not** special-case forgot/reset — the SPA on `:8082`/`:3001` sends an allowed Origin; Mailpit does not POST those paths. Confirm is GET (no CSRF). SameSite=lax mitigates cross-site cookie POSTs.
 

@@ -8,7 +8,7 @@ class AuthCredentials(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: str = Field(min_length=3, max_length=320)
-    password: str = Field(min_length=6, max_length=1024)
+    password: str = Field(min_length=8, max_length=1024)
 
 
 class RegisterBody(AuthCredentials):
@@ -25,7 +25,7 @@ class ResetPasswordBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     token: str = Field(min_length=8, max_length=256)
-    password: str = Field(min_length=6, max_length=1024)
+    password: str = Field(min_length=8, max_length=1024)
 
 
 class FullNameBody(BaseModel):

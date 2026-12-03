@@ -103,7 +103,9 @@ class EmailToken(Base):
 class AuthAttempt(Base):
     __tablename__ = "auth_attempts"
     __table_args__ = (
-        CheckConstraint("kind IN ('email', 'login')", name="auth_attempts_kind_check"),
+        CheckConstraint(
+            "kind IN ('email', 'login', 'login_account')", name="auth_attempts_kind_check"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
