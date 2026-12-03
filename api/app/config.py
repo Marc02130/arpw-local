@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     LITERATURE_FILE_CAP: int = 500
     PRIMARY_FILE_CAP: int = 100
     EXAMPLE_FILE_CAP: int = 10
+    # Must match the user_papers_cap trigger (0006_user_paper_cap).
+    PAPER_CAP: int = 100
+    PAPER_LIST_LIMIT: int = 25
     UPLOAD_BATCH_SIZE: int = 10
     SPA_UPLOAD_CONCURRENCY: int = 10
     CHUNK_SIZE: int = 1000
