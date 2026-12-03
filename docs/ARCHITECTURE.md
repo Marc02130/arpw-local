@@ -190,7 +190,7 @@ Compose services (follow `ragged/docker-compose.yml`, plus this stack’s own Ma
 | `db` | `pgvector/pgvector:pg16` | none published | Health: `pg_isready`. Volume `pgdata`. `shm_size: 128mb`. |
 | `api` | `./api` | none in prod compose | `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2`. Volume `uploads` → `/data/uploads`. `DATABASE_URL` assembled from `POSTGRES_*` (do not set in `.env`). SMTP to Compose service `mail:1025`. |
 | `web` | `./web` (nginx) | **`8082:80`** | Proxies `/api/` to `api:8000`. RAGged keeps `:8080`. `client_max_body_size 55m` (one file ≤ 10 MiB; **not** a 10×10 MB batch). Default `proxy_read_timeout` / `proxy_send_timeout` **600s**. A **sibling regex location** for generate (trailing slash optional) duplicates the **full** `/api/` proxy settings (not timeout-only — nginx regex locations do not inherit `proxy_pass`) with **2100s**. Outline stays on `/api/` (600s). Do not copy RAGged tests that treat 55m as a multi-file product limit. |
-| `mail` | `axllent/mailpit` | **`8026:8025`** (UI only) | SMTP internal `mail:1025`, not published. Independent of ARPW Inbucket `:54324`. |
+| `mail` | `axllent/mailpit:v1.34.1` | **`127.0.0.1:8026:8025`** (UI only, loopback) | SMTP internal `mail:1025`, not published. UI and API require `MP_UI_AUTH` built from required `MAILPIT_USER` / `MAILPIT_PASSWORD`. Independent of ARPW Inbucket `:54324`. |
 
 Dev overlay (`docker-compose.dev.yml`): publish `api` as `127.0.0.1:8002:8000` (loopback only; the API trusts the last `X-Forwarded-For` hop from private peers) so host webpack-dev-server `:3001` can proxy `/api` (RAGged uses `:8001` / `:3000`). Dogfood remains nginx `:8082`. Mail UI is **`http://localhost:8026`**.
 
@@ -1041,7 +1041,7 @@ Single `0001_initial` with the full schema (greenfield repo, no production data)
 | PII fixtures in git | High | NFR-3: synthetic `nfr7` PDF only; `UAT/papers/` gitignored. |
 | Prompt injection via PDFs | Medium | Frozen templates; cite-or-omit; unknown ids dropped. Not a full LLM firewall. |
 | JWT_SECRET rotation | Medium | Sessions die; Grok keys undecryptable — re-paste. Document. |
-| Mailpit exposed | Low | UI on localhost:8026 for DX; SMTP not published. Production: real SMTP, `COOKIE_SECURE=true`. |
+| Mailpit exposed | High if open | The mailbox holds confirm and reset tokens. UI published on loopback only and behind a required password; SMTP not published. Production: real SMTP, `COOKIE_SECURE=true`. |
 
 Auth surface: open signup, no invite list (AUTH-1). Rate-limit auth emails (30/hour/user).
 
