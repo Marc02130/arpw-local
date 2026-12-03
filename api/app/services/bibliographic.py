@@ -7,7 +7,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Reference, ReferenceVector
+from app.models import CITATION_TEXT_MAX, Reference, ReferenceVector
 
 DOI_RE = re.compile(r"\b10\.\d{4,}/[^\s\]>)+,'\"]+", re.I)
 PMID_RE = re.compile(r"\bPMID[:\s]+(\d{4,9})\b", re.I)
@@ -89,7 +89,7 @@ def fill_citation(session: Session, doc: Reference) -> None:
     if not doi:
         return
     record, citation = lookup_crossref(doi)
-    if not citation:
+    if not citation or len(citation) > CITATION_TEXT_MAX:
         return
     doc.bibliographic = record
     doc.citation_text = citation
@@ -108,6 +108,8 @@ def lookup_for_file(session: Session, user_id: UUID, file_id: UUID | None, doi: 
     record, citation = lookup_crossref(target_doi)
     if not citation:
         raise ValueError("Lookup failed")
+    if len(citation) > CITATION_TEXT_MAX:
+        raise ValueError("Citation too long")
     doc.bibliographic = record
     doc.citation_text = citation
     session.commit()

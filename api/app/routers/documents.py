@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.deps import get_confirmed_user
-from app.models import Example, Reference, User
+from app.models import CITATION_TEXT_MAX, Example, Reference, User
 from app.services import extract as extract_service
 from app.services import files as files_service
 from app.services import ingest as ingest_service
@@ -57,7 +57,7 @@ class ReferencePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source_role: str | None = Field(default=None)
-    citation_text: str | None = None
+    citation_text: str | None = Field(default=None, max_length=CITATION_TEXT_MAX)
 
 
 def _cap_message(exc: IntegrityError) -> str | None:
