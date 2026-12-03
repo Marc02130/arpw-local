@@ -67,7 +67,7 @@ def test_register_does_not_set_cookie(client, monkeypatch) -> None:
     assert response.status_code == 201
     body = response.json()
     assert body["needs_email_confirmation"] is True
-    assert body["email_confirmed_at"] is None
+    assert "id" not in body
     assert "password_hash" not in body
     assert "jwt" not in response.text.lower()
     assert "access_token" not in body
@@ -130,26 +130,33 @@ def test_logout_without_cookie_and_expired_cookie(client, monkeypatch) -> None:
     assert "path=/" in cookie.lower()
     assert "domain=" not in cookie.lower()
 
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from app import db
     from app.auth_utils import encode_token
     from app.models import User
 
     email = _email()
-    created, captured = _register(client, monkeypatch, email=email)
+    _, captured = _register(client, monkeypatch, email=email)
     raw = _token_from_body(captured["body"])
     client.get(f"/api/auth/confirm?token={raw}", follow_redirects=False)
-    user = User(id=created.json()["id"], email=email, password_hash="x")
-    expired = encode_token(user, expires_delta=timedelta(seconds=-10))
+    with Session(db.engine) as session:
+        user = session.scalar(select(User).where(User.email == email))
+        expired = encode_token(user, expires_delta=timedelta(seconds=-10))
     client.cookies.set("arpw_session", expired)
     out = client.post("/api/auth/logout")
     assert out.status_code == 204
     assert "max-age=0" in out.headers.get("set-cookie", "").lower()
 
 
-def test_duplicate_email_409(client, monkeypatch) -> None:
+def test_duplicate_email_matches_new_signup(client, monkeypatch) -> None:
     email = _email()
-    _register(client, monkeypatch, email=email)
-    again, _ = _register(client, monkeypatch, email=email.upper())
-    assert again.status_code == 409
+    first, _ = _register(client, monkeypatch, email=email)
+    again, captured = _register(client, monkeypatch, email=email.upper())
+    assert again.status_code == first.status_code == 201
+    assert again.json() == first.json()
+    assert captured == {}
 
 
 def test_short_password_422(client) -> None:
