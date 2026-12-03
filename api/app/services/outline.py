@@ -11,7 +11,7 @@ from app.services import citations as citations_service
 from app.services import llm_keys
 from app.services import retrieve as retrieve_service
 from app.services.chat import MissingLlmKey
-from app.services.templates import PAPER_SECTIONS, is_known_paper_type
+from app.services.templates import is_known_paper_type, unique_sections
 
 
 def outline_for_section(outline: str, section: str) -> str:
@@ -59,9 +59,7 @@ def generate_outline(
         raise ValueError("Unknown paper type")
     if not sections:
         raise ValueError("Select at least one section")
-    unknown = [s for s in sections if s not in PAPER_SECTIONS]
-    if unknown:
-        raise ValueError("Unknown paper section")
+    sections = unique_sections(sections)
     topic = research_prompt.strip()
     if not topic:
         raise ValueError("Enter a research prompt")
