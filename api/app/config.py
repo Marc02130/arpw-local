@@ -1,3 +1,5 @@
+from ipaddress import IPv4Network, IPv6Network, ip_network
+
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -46,6 +48,13 @@ class Settings(BaseSettings):
     SMTP_FROM: str = "noreply@localhost"
     EMAIL_TOKEN_TTL_SECONDS: int = 3600
     AUTH_EMAIL_RATE_PER_HOUR: int = 30
+    AUTH_LOGIN_FAILURES_PER_HOUR: int = 30
+    # Peers allowed to name the client in X-Forwarded-For (the web nginx on the
+    # Compose network). Only the last hop is used: nginx appends the address it
+    # accepted, and everything before it is client-supplied.
+    TRUSTED_PROXY_CIDRS: str = (
+        "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+    )
     BCRYPT_ROUNDS: int = 12
     DB_POOL_SIZE: int = 5
     DB_MAX_OVERFLOW: int = 5
@@ -60,7 +69,19 @@ class Settings(BaseSettings):
             raise ValueError("CORS_ORIGINS must not contain *")
         if len(self.JWT_SECRET) < 32:
             raise ValueError("JWT_SECRET must be at least 32 characters")
+        try:
+            self.trusted_proxy_networks
+        except ValueError as exc:
+            raise ValueError(f"TRUSTED_PROXY_CIDRS: {exc}") from None
         return self
+
+    @property
+    def trusted_proxy_networks(self) -> list[IPv4Network | IPv6Network]:
+        return [
+            ip_network(cidr.strip(), strict=False)
+            for cidr in self.TRUSTED_PROXY_CIDRS.split(",")
+            if cidr.strip()
+        ]
 
     @property
     def public_origin_list(self) -> list[str]:

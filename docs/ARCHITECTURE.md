@@ -192,7 +192,7 @@ Compose services (follow `ragged/docker-compose.yml`, plus this stack’s own Ma
 | `web` | `./web` (nginx) | **`8082:80`** | Proxies `/api/` to `api:8000`. RAGged keeps `:8080`. `client_max_body_size 55m` (one file ≤ 10 MiB; **not** a 10×10 MB batch). Default `proxy_read_timeout` / `proxy_send_timeout` **600s**. A **sibling regex location** for generate (trailing slash optional) duplicates the **full** `/api/` proxy settings (not timeout-only — nginx regex locations do not inherit `proxy_pass`) with **2100s**. Outline stays on `/api/` (600s). Do not copy RAGged tests that treat 55m as a multi-file product limit. |
 | `mail` | `axllent/mailpit` | **`8026:8025`** (UI only) | SMTP internal `mail:1025`, not published. Independent of ARPW Inbucket `:54324`. |
 
-Dev overlay (`docker-compose.dev.yml`): publish `api` as `8002:8000` so host webpack-dev-server `:3001` can proxy `/api` (RAGged uses `:8001` / `:3000`). Dogfood remains nginx `:8082`. Mail UI is **`http://localhost:8026`**.
+Dev overlay (`docker-compose.dev.yml`): publish `api` as `127.0.0.1:8002:8000` (loopback only; the API trusts the last `X-Forwarded-For` hop from private peers) so host webpack-dev-server `:3001` can proxy `/api` (RAGged uses `:8001` / `:3000`). Dogfood remains nginx `:8082`. Mail UI is **`http://localhost:8026`**.
 
 Health (copy RAGged `ragged/api/app/main.py`):
 
@@ -388,6 +388,8 @@ sequenceDiagram
 | `GET /api/auth/confirm` | Query `token`. **Browser navigation** through nginx (mail link). Success → **302** `/login?confirmed=1`. Invalid, expired, or already used → **302** `/verify-email?error=invalid` (no token echo, no JSON, no HTML error page). |
 | `POST /api/auth/forgot-password` | `{email}`. Always 200 `"If an account exists for … a reset link is on its way."` Send reset mail only for **confirmed** users. Link: `{PUBLIC_APP_URL}/reset-password?token=...`. |
 | `POST /api/auth/reset-password` | `{token, password}`. One-shot. Sets password, marks token used, **sets session cookie**. SPA goes to `/dashboard`. Invalid/expired/used → 400 `"This reset link is invalid or has expired"`. |
+
+Per-source budgets (`auth_attempts`, sliding hour, `app/rate_limit.py`): register, resend, and forgot share `AUTH_EMAIL_RATE_PER_HOUR` per client source; failed logins are capped by `AUTH_LOGIN_FAILURES_PER_HOUR`. The slot is reserved and committed under a Postgres advisory lock **before** bcrypt, the user insert, or mail, so concurrent requests and both workers share one count. Over budget: register/login → **429**; resend/forgot stay 200 and send nothing. Source = the last `X-Forwarded-For` hop when the peer is in `TRUSTED_PROXY_CIDRS` (nginx appends `$remote_addr`), else the peer; IPv6 is keyed by /64.
 
 `PUBLIC_APP_URL` default `http://localhost:8082` (used in mail links). CSRF: copy `ragged/api/app/origin.py` as-is. Mutating requests with a **present** `Origin` not in `PUBLIC_ORIGINS` → 403. `localhost` and `127.0.0.1` are distinct origins; default `PUBLIC_ORIGINS` lists `http://localhost:8082` (and `:3001`), not `http://127.0.0.1:8082`. Operator scripts that send `Origin` (`dogfood.py`) must use `DOGFOOD_BASE_URL=http://localhost:8082` or extend the allowlist. **Missing Origin is allowed** (curl, Compose tests). Exempt only `POST /api/auth/login` and `POST /api/auth/register` (RAGged). Do **not** special-case forgot/reset — the SPA on `:8082`/`:3001` sends an allowed Origin; Mailpit does not POST those paths. Confirm is GET (no CSRF). SameSite=lax mitigates cross-site cookie POSTs.
 

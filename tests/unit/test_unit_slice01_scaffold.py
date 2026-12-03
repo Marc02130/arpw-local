@@ -83,7 +83,7 @@ def test_web_waits_for_api_healthy() -> None:
 def test_dev_overlay_only_publishes_api_8002() -> None:
     data = yaml.safe_load(COMPOSE_DEV.read_text())
     assert list(data["services"]) == ["api"]
-    assert data["services"]["api"] == {"ports": ["8002:8000"]}
+    assert data["services"]["api"] == {"ports": ["127.0.0.1:8002:8000"]}
 
 
 def test_nginx_body_timeout_and_forwarded_headers() -> None:

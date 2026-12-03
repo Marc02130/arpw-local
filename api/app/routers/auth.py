@@ -3,12 +3,13 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import rate_limit
 from app.auth_utils import (
     encode_token,
     hash_email_token,
@@ -62,6 +63,16 @@ def _under_email_rate(session: Session, user_id) -> bool:
     return (count or 0) < settings.AUTH_EMAIL_RATE_PER_HOUR
 
 
+def _reserve_email(session: Session, request: Request) -> int | None:
+    return rate_limit.reserve(
+        session, "email", rate_limit.client_source(request), settings.AUTH_EMAIL_RATE_PER_HOUR
+    )
+
+
+def _too_many() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=rate_limit.TOO_MANY)
+
+
 def _issue_token(session: Session, user: User, purpose: str) -> str:
     session.execute(
         update(EmailToken)
@@ -85,8 +96,11 @@ def _issue_token(session: Session, user: User, purpose: str) -> str:
 
 
 @router.post("/register", response_model=RegisterOut, status_code=status.HTTP_201_CREATED)
-def register(body: RegisterBody, session: Session = Depends(get_db)) -> User:
+def register(body: RegisterBody, request: Request, session: Session = Depends(get_db)) -> User:
     email = _valid_email(body.email)
+    attempt = _reserve_email(session, request)
+    if attempt is None:
+        raise _too_many()
     user = User(
         email=email,
         password_hash=hash_password(body.password),
@@ -98,6 +112,7 @@ def register(body: RegisterBody, session: Session = Depends(get_db)) -> User:
     except IntegrityError:
         session.rollback()
         raise HTTPException(status_code=409, detail="Email already registered") from None
+    rate_limit.attach_user(session, attempt, user.id)
     raw = _issue_token(session, user, "confirm")
     session.commit()
     session.refresh(user)
@@ -107,12 +122,25 @@ def register(body: RegisterBody, session: Session = Depends(get_db)) -> User:
 
 @router.post("/login", response_model=UserOut)
 def login(
-    body: AuthCredentials, response: Response, session: Session = Depends(get_db)
+    body: AuthCredentials,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_db),
 ) -> User:
+    attempt = rate_limit.reserve(
+        session,
+        "login",
+        rate_limit.client_source(request),
+        settings.AUTH_LOGIN_FAILURES_PER_HOUR,
+    )
+    if attempt is None:
+        raise _too_many()
     email = body.email.strip().lower()
     user = session.scalar(select(User).where(User.email == email))
     if not verify_password(body.password, user.password_hash if user else None) or user is None:
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    rate_limit.release(session, attempt)
+    session.commit()
     if user.email_confirmed_at is None:
         raise HTTPException(
             status_code=403,
@@ -149,10 +177,18 @@ def patch_me(
 
 
 @router.post("/resend-confirmation")
-def resend_confirmation(body: EmailBody, session: Session = Depends(get_db)) -> dict[str, str]:
+def resend_confirmation(
+    body: EmailBody, request: Request, session: Session = Depends(get_db)
+) -> dict[str, str]:
     email = body.email.strip().lower()
     user = session.scalar(select(User).where(User.email == email))
-    if user is not None and user.email_confirmed_at is None and _under_email_rate(session, user.id):
+    if (
+        user is not None
+        and user.email_confirmed_at is None
+        and _under_email_rate(session, user.id)
+        and (attempt := _reserve_email(session, request)) is not None
+    ):
+        rate_limit.attach_user(session, attempt, user.id)
         raw = _issue_token(session, user, "confirm")
         session.commit()
         send_confirm_email(user.email, raw)
@@ -181,14 +217,18 @@ def confirm(token: str = Query(...), session: Session = Depends(get_db)) -> Redi
 
 
 @router.post("/forgot-password")
-def forgot_password(body: EmailBody, session: Session = Depends(get_db)) -> dict[str, str]:
+def forgot_password(
+    body: EmailBody, request: Request, session: Session = Depends(get_db)
+) -> dict[str, str]:
     email = body.email.strip().lower()
     user = session.scalar(select(User).where(User.email == email))
     if (
         user is not None
         and user.email_confirmed_at is not None
         and _under_email_rate(session, user.id)
+        and (attempt := _reserve_email(session, request)) is not None
     ):
+        rate_limit.attach_user(session, attempt, user.id)
         raw = _issue_token(session, user, "reset")
         session.commit()
         send_reset_email(user.email, raw)

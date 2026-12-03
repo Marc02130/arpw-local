@@ -1,7 +1,9 @@
 # Overlay for host webpack-dev-server (browser :3001 → proxy → api:8002).
 # RAGged already owns :8080 and :8001.
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Loopback only: the API trusts X-Forwarded-For from private peers, which is
+# safe only when nginx (or the host's webpack proxy) is the sole way in.
 services:
   api:
     ports:
-      - "8002:8000"
+      - "127.0.0.1:8002:8000"

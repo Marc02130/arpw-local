@@ -19,6 +19,9 @@ os.environ.setdefault(
 )
 os.environ.setdefault("JWT_SECRET", "dev-secret-dev-secret-dev-secret-xx")
 os.environ.setdefault("EMBEDDING_PROVIDER", "stub")
+# Every TestClient request shares one source address across the whole session.
+os.environ.setdefault("AUTH_EMAIL_RATE_PER_HOUR", "100000")
+os.environ.setdefault("AUTH_LOGIN_FAILURES_PER_HOUR", "100000")
 _upload_root = Path("/tmp/arpw-test-uploads")
 _upload_root.mkdir(parents=True, exist_ok=True)
 os.environ.setdefault("UPLOAD_ROOT", str(_upload_root))
