@@ -213,6 +213,7 @@ const CitationRow: React.FC<{
       </p>
       <textarea
         className="w-full border rounded px-2 py-1 min-h-[4rem]"
+        maxLength={4000}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />

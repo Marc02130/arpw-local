@@ -17,6 +17,9 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+# Must match references_citation_text_length in alembic 0004.
+CITATION_TEXT_MAX = 4000
+
 
 class Base(DeclarativeBase):
     pass
@@ -110,6 +113,10 @@ class Reference(Base):
         ),
         CheckConstraint(
             "status IN ('processing', 'ready', 'failed')", name="references_status_check"
+        ),
+        CheckConstraint(
+            f"char_length(citation_text) <= {CITATION_TEXT_MAX}",
+            name="references_citation_text_length",
         ),
     )
 
