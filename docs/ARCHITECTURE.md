@@ -774,6 +774,11 @@ SMTP_FROM=noreply@localhost
 | `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Sole stored/query/SQL `filter_model` string |
 | `MAX_FILE_SIZE` | `10485760` | 10 MiB payload |
 | `MAX_UPLOAD_BODY_BYTES` | `12582912` | 12 MiB = one file + multipart overhead. Enforced on every route by `app/body_limit.py`: 413 if `Content-Length` exceeds this, or as soon as a streamed (chunked) body passes it |
+| `MAX_PDF_PAGES` | `2000` | PDF ingest fails above this page count |
+| `MAX_DOCX_UNCOMPRESSED_BYTES` | `104857600` | DOCX ingest fails when zip members declare more than this |
+| `EXTRACT_MEMORY_LIMIT_BYTES` | `1073741824` | Address-space limit of the child process that parses one PDF/DOCX |
+| `EXTRACT_TIMEOUT_SECONDS` | `120` | Wall-clock limit for that child; it is killed after this |
+| `EXTRACT_CONCURRENCY` | `2` | Parser children per API worker; further uploads wait for a slot |
 | `REFERENCE_FILE_CAP` | `500` | `count(*)` all statuses |
 | `EXAMPLE_FILE_CAP` | `10` | `count(*)` all statuses |
 | `UPLOAD_BATCH_SIZE` | `10` | Client drop limit only; API accepts one file |

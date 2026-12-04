@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     MIN_CHUNK_CHARS: int = 50
     MAX_CONTENT_CHARS: int = 2_000_000
     MAX_CHUNKS_PER_DOCUMENT: int = 2000
+    MAX_PDF_PAGES: int = 2000
+    MAX_DOCX_UNCOMPRESSED_BYTES: int = 104_857_600
+    EXTRACT_MEMORY_LIMIT_BYTES: int = 1_073_741_824
+    EXTRACT_TIMEOUT_SECONDS: int = 120
+    EXTRACT_CONCURRENCY: int = 2
     STALE_PROCESSING_SECONDS: int = 600
     UPLOAD_ROOT: str = "/data/uploads"
     SMTP_HOST: str = "mail"
