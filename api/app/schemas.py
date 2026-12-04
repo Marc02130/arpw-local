@@ -44,7 +44,8 @@ class UserOut(BaseModel):
     created_at: datetime
 
 
-class RegisterOut(UserOut):
+class RegisterOut(BaseModel):
+    detail: str
     needs_email_confirmation: bool = True
 
 
