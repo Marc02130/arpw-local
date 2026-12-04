@@ -27,7 +27,7 @@ Spec: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Slice order: [`docs/PLAN.m
 
 ```bash
 cp .env.example .env
-# set JWT_SECRET (≥ 32 characters)
+# set JWT_SECRET (≥ 32 characters) and MAILPIT_PASSWORD (e.g. `openssl rand -hex 16`)
 docker compose up --build
 ```
 
@@ -36,7 +36,7 @@ Open **http://localhost:8082/**. Health: `GET http://localhost:8082/api/health` 
 ### Step 2: Sign up and confirm
 
 1. Create an account (password at least 8 characters).
-2. Open Mailpit at [http://localhost:8026](http://localhost:8026).
+2. Open Mailpit at [http://localhost:8026](http://localhost:8026) and sign in as `MAILPIT_USER` / `MAILPIT_PASSWORD` from `.env`.
 3. Follow the confirm link. You land on sign-in; then the dashboard.
 
 Do not mix `localhost` and `127.0.0.1` for confirm links **or** CSRF `Origin` headers. Compose `PUBLIC_ORIGINS` allowlists `http://localhost:8082` (and `:3001`), not `http://127.0.0.1:8082`. Use `http://localhost:8082` consistently.
@@ -86,7 +86,7 @@ Literature-review UAT: [`UAT/README.md`](UAT/README.md). Waits are **not** ARPW�
 | What | Where |
 |---|---|
 | App (nginx → SPA + `/api`) | `http://localhost:8082/` (RAGged keeps `:8080`) |
-| Mailpit UI | `http://localhost:8026/` |
+| Mailpit UI | `http://localhost:8026/` (loopback only; `MAILPIT_USER` / `MAILPIT_PASSWORD`) |
 | Mailpit SMTP | container `mail:1025` (not published on the host) |
 | Dev overlay API (optional) | host `:8002` + webpack `:3001` — dogfood generate on **:8082**, not :3001 |
 
@@ -99,6 +99,7 @@ Compose builds `DATABASE_URL` from `POSTGRES_*`. Do not set `DATABASE_URL` or `V
 | `COOKIE_SECURE` | `false` on HTTP |
 | `PUBLIC_ORIGINS` | CSRF Origin allowlist (`http://localhost:8082,http://localhost:3001`) |
 | `PUBLIC_APP_URL` | Confirm/reset link base (`http://localhost:8082`) |
+| `MAILPIT_USER` / `MAILPIT_PASSWORD` | Required login for the Mailpit UI and API. The mailbox holds confirm and reset links, so anyone who can read it can take over accounts. Scripts read these from the environment or `.env` |
 | `EMBEDDING_PROVIDER` | `local` (default) or `stub` (tests). Stored model id is always `sentence-transformers/all-MiniLM-L6-v2` |
 
 There are **no** chat API keys in `.env`. Paste OpenAI, xAI, and/or Anthropic keys on Profile. Interrogate, outline, and generate all use the same selected Chat provider.

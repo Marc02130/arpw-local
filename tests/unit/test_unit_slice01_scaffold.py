@@ -46,12 +46,21 @@ def test_ready_is_sync_select_one() -> None:
 def test_default_compose_publishes_8082_and_mailpit() -> None:
     services = _compose()["services"]
     assert services["web"]["ports"] == ["8082:80"]
-    assert services["mail"]["ports"] == ["8026:8025"]
+    assert services["mail"]["ports"] == ["127.0.0.1:8026:8025"]
     assert services["api"]["environment"]["SMTP_HOST"] == "mail"
     assert str(services["api"]["environment"]["SMTP_PORT"]) == "1025"
     assert services["api"]["environment"]["PUBLIC_APP_URL"] == "http://localhost:8082"
     assert "ports" not in services["api"]
     assert "ports" not in services["db"]
+
+
+def test_mailpit_requires_ui_password() -> None:
+    mail = _compose()["services"]["mail"]
+    assert mail["image"] != "axllent/mailpit:latest"
+    assert mail["environment"]["MP_UI_AUTH"] == (
+        "${MAILPIT_USER:-mailpit}:${MAILPIT_PASSWORD:?set MAILPIT_PASSWORD in .env}"
+    )
+    assert "MAILPIT_PASSWORD=\n" in ENV_EXAMPLE.read_text()
 
 
 def test_compose_constructs_database_url_from_postgres_vars() -> None:

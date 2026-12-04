@@ -190,7 +190,7 @@ Compose services (follow `ragged/docker-compose.yml`, plus this stack’s own Ma
 | `db` | `pgvector/pgvector:pg16` | none published | Health: `pg_isready`. Volume `pgdata`. `shm_size: 128mb`. |
 | `api` | `./api` | none in prod compose | `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2`. Volume `uploads` → `/data/uploads`. `DATABASE_URL` assembled from `POSTGRES_*` (do not set in `.env`). SMTP to Compose service `mail:1025`. |
 | `web` | `./web` (nginx) | **`8082:80`** | Proxies `/api/` to `api:8000`. RAGged keeps `:8080`. `client_max_body_size 55m` (one file ≤ 10 MiB; **not** a 10×10 MB batch). Default `proxy_read_timeout` / `proxy_send_timeout` **600s**. A **sibling regex location** for generate (trailing slash optional) duplicates the **full** `/api/` proxy settings (not timeout-only — nginx regex locations do not inherit `proxy_pass`) with **2100s**. Outline stays on `/api/` (600s). Do not copy RAGged tests that treat 55m as a multi-file product limit. |
-| `mail` | `axllent/mailpit` | **`8026:8025`** (UI only) | SMTP internal `mail:1025`, not published. Independent of ARPW Inbucket `:54324`. |
+| `mail` | `axllent/mailpit:v1.34.1` | **`127.0.0.1:8026:8025`** (UI only, loopback) | SMTP internal `mail:1025`, not published. UI and API require `MP_UI_AUTH` built from required `MAILPIT_USER` / `MAILPIT_PASSWORD`. Independent of ARPW Inbucket `:54324`. |
 
 Dev overlay (`docker-compose.dev.yml`): publish `api` as `127.0.0.1:8002:8000` (loopback only; the API trusts the last `X-Forwarded-For` hop from private peers) so host webpack-dev-server `:3001` can proxy `/api` (RAGged uses `:8001` / `:3000`). Dogfood remains nginx `:8082`. Mail UI is **`http://localhost:8026`**.
 
@@ -379,7 +379,7 @@ sequenceDiagram
 
 | Endpoint | Behavior |
 |---|---|
-| `POST /api/auth/register` | Validate email regex, password ≥ 6, full_name ≥ 2. Same generic 201 body whether or not the email is taken. **Do not** set cookie. Send confirm mail (after the response) only when a new account was created. Body is `{detail, needs_email_confirmation: true}`. |
+| `POST /api/auth/register` | Validate email regex, password ≥ 8, full_name ≥ 2. Same generic 201 body whether or not the email is taken. **Do not** set cookie. Send confirm mail (after the response) only when a new account was created. Body is `{detail, needs_email_confirmation: true}`. |
 | `POST /api/auth/login` | Unknown/wrong password → 401 `"Invalid email or password"` (AUTH-6). Unconfirmed → **403** `{detail, code: "email_not_confirmed"}`. Confirmed → set cookie, return user. |
 | `POST /api/auth/logout` | Clear cookie, 204 (works without a cookie, like RAGged). A current cookie also increments `users.session_version`, revoking every session for that user. |
 | `GET /api/auth/me` | Cookie required. Returns `UserOut` including `email_confirmed_at`, `full_name`. SPA treats missing/null confirmation as `/verify-email`. |
@@ -397,7 +397,7 @@ Per-source budgets (`auth_attempts`, sliding hour, `app/rate_limit.py`): registe
 
 1. Mail link lands on `{PUBLIC_APP_URL}/reset-password?token=...`.
 2. Component reads `token` from `useSearchParams`. No token (or empty) → existing copy “This reset link is invalid or has expired” + link to `/forgot-password` (keep that UI).
-3. Submit → `POST /api/auth/reset-password` `{token, password}` (min 6, confirm match client-side).
+3. Submit → `POST /api/auth/reset-password` `{token, password}` (min 8, confirm match client-side).
 4. Success → cookie + `navigate('/dashboard', { replace: true })`.
 5. Ignore any leftover `arpw_session` until reset succeeds (do not treat `/reset-password` as a logged-in shell).
 
@@ -1041,7 +1041,7 @@ Single `0001_initial` with the full schema (greenfield repo, no production data)
 | PII fixtures in git | High | NFR-3: synthetic `nfr7` PDF only; `UAT/papers/` gitignored. |
 | Prompt injection via PDFs | Medium | Frozen templates; cite-or-omit; unknown ids dropped. Not a full LLM firewall. |
 | JWT_SECRET rotation | Medium | Sessions die; Grok keys undecryptable — re-paste. Document. |
-| Mailpit exposed | Low | UI on localhost:8026 for DX; SMTP not published. Production: real SMTP, `COOKIE_SECURE=true`. |
+| Mailpit exposed | High if open | The mailbox holds confirm and reset tokens. UI published on loopback only and behind a required password; SMTP not published. Production: real SMTP, `COOKIE_SECURE=true`. |
 
 Auth surface: open signup, no invite list (AUTH-1). Rate-limit auth emails (30/hour/user).
 
@@ -1192,7 +1192,7 @@ Legend: **Keep** = same user-visible behavior; **Adapt** = same requirement, dif
 
 | ID | Requirement | Decision | Notes |
 |---|---|---|---|
-| AUTH-1 | Email/password signup/signin, open signup | **Adapt** | FastAPI + cookie JWT, not Supabase Auth. Password min 6 kept. Duplicate email → same generic 201 as a new signup, no mail (not a resend; no enumeration). |
+| AUTH-1 | Email/password signup/signin, open signup | **Adapt** | FastAPI + cookie JWT, not Supabase Auth. Password min 8. Duplicate email → same generic 201 as a new signup, no mail (not a resend; no enumeration). |
 | AUTH-2 | Session persist/restore; sign out | **Adapt** | HttpOnly `arpw_session` cookie (RAGged), not `localStorage` JWT. |
 | AUTH-3 | Create profile on signup | **Adapt** | Folded into `users` (full_name). Created at register. |
 | AUTH-4 | Profile: edit full name | **Keep** | `PATCH /api/auth/me`. |
