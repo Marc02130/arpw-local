@@ -181,6 +181,15 @@ def is_known_paper_type(value: str) -> bool:
     return value in _TEMPLATES
 
 
+def unique_sections(sections: list[str]) -> list[str]:
+    """Each section once, in first-seen order. Raises on names outside PAPER_SECTIONS."""
+    if len(sections) > len(PAPER_SECTIONS):
+        raise ValueError("Too many sections")
+    if any(s not in PAPER_SECTIONS for s in sections):
+        raise ValueError("Unknown paper section")
+    return list(dict.fromkeys(sections))
+
+
 def get_section_template(paper_type: str, section: str) -> SectionTemplate:
     if section not in PAPER_SECTIONS:
         raise ValueError(f"Unknown paper section: {section}")

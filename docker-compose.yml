@@ -16,9 +16,13 @@ services:
     restart: unless-stopped
 
   mail:
-    image: axllent/mailpit:latest
+    # Pinned: older images ignore MP_UI_AUTH, which would leave the mailbox open.
+    image: axllent/mailpit:v1.34.1
+    environment:
+      # Confirm and reset links land here, so the UI and API always need a password.
+      MP_UI_AUTH: "${MAILPIT_USER:-mailpit}:${MAILPIT_PASSWORD:?set MAILPIT_PASSWORD in .env}"
     ports:
-      - "8026:8025"
+      - "127.0.0.1:8026:8025"
     restart: unless-stopped
 
   api:

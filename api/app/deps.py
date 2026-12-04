@@ -12,15 +12,27 @@ from app.db import get_db
 from app.models import User, UserPaper
 
 
-def get_current_user(request: Request, session: Session = Depends(get_db)) -> User:
+def session_user(request: Request, session: Session) -> User | None:
+    """Return the user whose current session cookie is on ``request``, or None.
+
+    A cookie is current only while its session version matches the user row,
+    so cookies issued before a password reset or sign-out are refused.
+    """
     token = request.cookies.get(settings.COOKIE_NAME)
     if not token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        return None
     try:
-        user_id: uuid.UUID = decode_token(token)
-    except (jwt.PyJWTError, ValueError, KeyError):
-        raise HTTPException(status_code=401, detail="Not authenticated") from None
+        user_id, version = decode_token(token)
+    except (jwt.PyJWTError, ValueError, KeyError, TypeError):
+        return None
     user = session.get(User, user_id)
+    if user is None or user.session_version != version:
+        return None
+    return user
+
+
+def get_current_user(request: Request, session: Session = Depends(get_db)) -> User:
+    user = session_user(request, session)
     if user is None:
         raise HTTPException(status_code=401, detail="Not authenticated")
     return user

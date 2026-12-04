@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db import get_db
 from app.deps import get_confirmed_user, get_owned_paper
 from app.models import PaperReference, User, UserPaper
@@ -22,9 +24,18 @@ from app.services.templates import (
     PAPER_SECTIONS,
     PAPER_TYPES,
     is_known_paper_type,
+    unique_sections,
 )
 
 router = APIRouter(prefix="/papers", tags=["papers"])
+
+PAPER_CAP_DETAIL = "Paper cap of 100 papers reached"
+
+# Prompts are embedded synchronously in an API worker; cap them before handlers run.
+MAX_PROMPT_CHARS = 8000
+# Retrieval embeds once per listed section, duplicates included.
+MAX_SECTIONS = len(PAPER_SECTIONS)
+SectionList = Annotated[list[str], Field(max_length=MAX_SECTIONS)]
 
 
 class PaperCreate(BaseModel):
@@ -39,19 +50,19 @@ class PaperPatch(BaseModel):
 
     title: str | None = Field(default=None, max_length=500)
     paper_type: str | None = None
-    sections: list[str] | None = None
+    sections: SectionList | None = None
     citation_style: str | None = None
     output_format: str | None = None
-    research_prompt: str | None = None
-    outline: str | None = None
+    research_prompt: str | None = Field(default=None, max_length=MAX_PROMPT_CHARS)
+    outline: str | None = Field(default=None, max_length=MAX_PROMPT_CHARS)
 
 
 class RetrieveBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    research_prompt: str = ""
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     paper_type: str
-    sections: list[str] | None = None
+    sections: SectionList | None = None
 
     @field_validator("paper_type")
     @classmethod
@@ -78,6 +89,32 @@ class PaperOut(BaseModel):
     attribution: Any
     created_at: datetime
     reference_count: int = 0
+
+
+class PaperSummaryOut(BaseModel):
+    paper_id: UUID
+    title: str
+    sections: list[str] | None
+    paper_type: str
+    citation_style: str
+    output_format: str
+    version: int
+    status: str
+    created_at: datetime
+    reference_count: int = 0
+
+
+_SUMMARY_COLUMNS = (
+    UserPaper.paper_id,
+    UserPaper.title,
+    UserPaper.sections,
+    UserPaper.paper_type,
+    UserPaper.citation_style,
+    UserPaper.output_format,
+    UserPaper.version,
+    UserPaper.status,
+    UserPaper.created_at,
+)
 
 
 class PassageOut(BaseModel):
@@ -130,17 +167,57 @@ def _with_count(session: Session, paper: UserPaper) -> PaperOut:
     return out.model_copy(update={"reference_count": int(count)})
 
 
-@router.get("", response_model=list[PaperOut])
+def _lock_owner_below_cap(session: Session, user_id: UUID) -> None:
+    """Hold the owner's row lock (the same one the cap trigger takes) through the insert."""
+    session.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+    count = session.scalar(
+        select(func.count()).select_from(UserPaper).where(UserPaper.user_id == user_id)
+    ) or 0
+    if count >= settings.PAPER_CAP:
+        session.rollback()
+        raise HTTPException(status_code=413, detail=PAPER_CAP_DETAIL)
+
+
+def _commit_new_paper(session: Session, paper: UserPaper) -> None:
+    session.add(paper)
+    try:
+        session.commit()
+    except DBAPIError as exc:
+        session.rollback()
+        if PAPER_CAP_DETAIL in str(getattr(exc, "orig", exc)):
+            raise HTTPException(status_code=413, detail=PAPER_CAP_DETAIL) from None
+        raise
+    session.refresh(paper)
+
+
+@router.get("", response_model=list[PaperSummaryOut])
 def list_papers(
+    limit: int = Query(default=settings.PAPER_LIST_LIMIT, ge=1),
+    offset: int = Query(default=0, ge=0),
     user: User = Depends(get_confirmed_user),
     session: Session = Depends(get_db),
-) -> list[PaperOut]:
-    rows = session.scalars(
-        select(UserPaper)
+) -> list[PaperSummaryOut]:
+    rows = session.execute(
+        select(*_SUMMARY_COLUMNS)
         .where(UserPaper.user_id == user.id)
-        .order_by(UserPaper.created_at.desc())
+        .order_by(UserPaper.created_at.desc(), UserPaper.paper_id.desc())
+        .limit(min(limit, settings.PAPER_LIST_LIMIT))
+        .offset(offset)
     ).all()
-    return [_with_count(session, row) for row in rows]
+    counts: dict[UUID, int] = {}
+    if rows:
+        counts = {
+            paper_id: int(count)
+            for paper_id, count in session.execute(
+                select(PaperReference.paper_id, func.count())
+                .where(PaperReference.paper_id.in_([row.paper_id for row in rows]))
+                .group_by(PaperReference.paper_id)
+            )
+        }
+    return [
+        PaperSummaryOut(**row._mapping, reference_count=counts.get(row.paper_id, 0))
+        for row in rows
+    ]
 
 
 @router.post("", response_model=PaperOut, status_code=status.HTTP_201_CREATED)
@@ -151,6 +228,7 @@ def create_paper(
 ) -> PaperOut:
     if not is_known_paper_type(body.paper_type):
         raise HTTPException(status_code=422, detail="Unknown paper type")
+    _lock_owner_below_cap(session, user.id)
     paper = UserPaper(
         user_id=user.id,
         title=_draft_title(body.title),
@@ -160,9 +238,7 @@ def create_paper(
         sections=list(DEFAULT_PAPER_SECTIONS),
         status="draft",
     )
-    session.add(paper)
-    session.commit()
-    session.refresh(paper)
+    _commit_new_paper(session, paper)
     return _with_count(session, paper)
 
 
@@ -187,10 +263,10 @@ def patch_paper(
             raise HTTPException(status_code=422, detail="Unknown paper type")
         paper.paper_type = body.paper_type
     if body.sections is not None:
-        unknown = [s for s in body.sections if s not in PAPER_SECTIONS]
-        if unknown:
-            raise HTTPException(status_code=422, detail="Unknown paper section")
-        paper.sections = body.sections
+        try:
+            paper.sections = unique_sections(body.sections)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     if body.citation_style is not None:
         if body.citation_style not in CITATION_STYLES:
             raise HTTPException(status_code=422, detail="Unknown citation style")
@@ -222,6 +298,7 @@ def regenerate_paper(
     paper: UserPaper = Depends(get_owned_paper),
     session: Session = Depends(get_db),
 ) -> PaperOut:
+    _lock_owner_below_cap(session, paper.user_id)
     nxt = UserPaper(
         user_id=paper.user_id,
         title=paper.title,
@@ -233,9 +310,7 @@ def regenerate_paper(
         version=paper.version + 1,
         status="draft",
     )
-    session.add(nxt)
-    session.commit()
-    session.refresh(nxt)
+    _commit_new_paper(session, nxt)
     return _with_count(session, nxt)
 
 
@@ -341,7 +416,7 @@ def remove_pin(
 class InterrogateBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    question: str = Field(min_length=1, max_length=8000)
+    question: str = Field(min_length=1, max_length=MAX_PROMPT_CHARS)
     sources: list[str] | None = None
     filter_role: str | None = None
 
@@ -416,8 +491,8 @@ class GenerateBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     paper_type: str
-    sections: list[str]
-    research_prompt: str = ""
+    sections: SectionList
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     citation_style: str | None = None
     output_format: str | None = None
     sourceIds: list | None = None
@@ -430,8 +505,8 @@ class OutlineBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     paper_type: str
-    sections: list[str]
-    research_prompt: str = ""
+    sections: SectionList
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
 
 
 @router.post("/{paper_id}/outline")

@@ -11,6 +11,19 @@ BASE="${SMOKE_BASE_URL:-http://127.0.0.1:8082}"
 MAILPIT="${SMOKE_MAILPIT_URL:-http://127.0.0.1:8026}"
 FIXTURE="$ROOT/tests/fixtures/nfr7.pdf"
 
+dotenv_value() {
+  [[ -f "$ROOT/.env" ]] && sed -n "s/^$1=//p" "$ROOT/.env" | tail -n 1
+}
+
+MAILPIT_USER="${MAILPIT_USER:-$(dotenv_value MAILPIT_USER)}"
+MAILPIT_USER="${MAILPIT_USER:-mailpit}"
+MAILPIT_PASSWORD="${MAILPIT_PASSWORD:-$(dotenv_value MAILPIT_PASSWORD)}"
+if [[ -z "$MAILPIT_PASSWORD" ]]; then
+  echo "set MAILPIT_PASSWORD (env or .env) to read Mailpit" >&2
+  exit 1
+fi
+export MAILPIT_USER MAILPIT_PASSWORD
+
 json_get() {
   python3 -c "import json,sys; print(json.load(sys.stdin)$1)"
 }
@@ -53,11 +66,13 @@ echo "$REG" | json_get "['needs_email_confirmation']" | grep -q True || \
 
 echo "== confirm via Mailpit =="
 python3 - "$MAILPIT" "$EMAIL" "$COOKIE" <<'PY'
-import json, sys, time, urllib.request
+import base64, json, os, sys, time, urllib.request
 mailpit, email, cookie = sys.argv[1], sys.argv[2], sys.argv[3]
+credentials = f"{os.environ['MAILPIT_USER']}:{os.environ['MAILPIT_PASSWORD']}".encode()
+auth = {"Authorization": "Basic " + base64.b64encode(credentials).decode()}
 link = None
 for _ in range(20):
-    req = urllib.request.Request(mailpit.rstrip("/") + "/api/v1/messages")
+    req = urllib.request.Request(mailpit.rstrip("/") + "/api/v1/messages", headers=auth)
     with urllib.request.urlopen(req, timeout=5) as res:
         data = json.load(res)
     messages = data.get("messages") or data if isinstance(data, list) else data.get("messages") or []
@@ -65,7 +80,8 @@ for _ in range(20):
         to = json.dumps(msg)
         if email.split("@")[0] in to or email in to:
             mid = msg.get("ID") or msg.get("id")
-            with urllib.request.urlopen(mailpit.rstrip("/") + f"/api/v1/message/{mid}", timeout=5) as res:
+            detail = urllib.request.Request(mailpit.rstrip("/") + f"/api/v1/message/{mid}", headers=auth)
+            with urllib.request.urlopen(detail, timeout=5) as res:
                 body = json.load(res)
             text = json.dumps(body)
             import re

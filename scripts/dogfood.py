@@ -13,6 +13,7 @@ UAT/.uat-grok-key). Exit 2 if the key is missing.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -92,11 +93,32 @@ def json_req(method: str, path: str, payload: dict | None = None, timeout: float
         return status, text
 
 
+def dotenv_value(name: str) -> str:
+    path = ROOT / ".env"
+    if not path.is_file():
+        return ""
+    value = ""
+    for line in path.read_text().splitlines():
+        if line.startswith(f"{name}="):
+            value = line.split("=", 1)[1].strip()
+    return value
+
+
+def mailpit_headers() -> dict[str, str]:
+    user = os.environ.get("MAILPIT_USER") or dotenv_value("MAILPIT_USER") or "mailpit"
+    password = os.environ.get("MAILPIT_PASSWORD") or dotenv_value("MAILPIT_PASSWORD")
+    if not password:
+        die("set MAILPIT_PASSWORD (env or .env) to read Mailpit")
+    token = base64.b64encode(f"{user}:{password}".encode()).decode()
+    return {"Authorization": f"Basic {token}"}
+
+
 def confirm_from_mailpit(email: str) -> None:
     local = email.split("@")[0]
+    auth = mailpit_headers()
     link = None
     for _ in range(30):
-        status, raw = request("GET", f"{MAILPIT}/api/v1/messages", timeout=5)
+        status, raw = request("GET", f"{MAILPIT}/api/v1/messages", headers=auth, timeout=5)
         if status != 200:
             time.sleep(0.5)
             continue
@@ -106,7 +128,7 @@ def confirm_from_mailpit(email: str) -> None:
             if local not in json.dumps(msg) and email not in json.dumps(msg):
                 continue
             mid = msg.get("ID") or msg.get("id")
-            _, body = request("GET", f"{MAILPIT}/api/v1/message/{mid}", timeout=5)
+            _, body = request("GET", f"{MAILPIT}/api/v1/message/{mid}", headers=auth, timeout=5)
             found = re.search(r"http://localhost:8082/api/auth/confirm\?token=[^\"\\\s]+", body)
             if found:
                 link = found.group(0).replace("\\u0026", "&")

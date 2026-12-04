@@ -16,10 +16,10 @@ from app.services import outline as outline_service
 from app.services import retrieve as retrieve_service
 from app.services.chat import MissingLlmKey
 from app.services.templates import (
-    PAPER_SECTIONS,
     build_generation_prompt,
     get_section_template,
     is_known_paper_type,
+    unique_sections,
 )
 
 DRAFT_DISCLAIMER = (
@@ -92,9 +92,7 @@ def generate_paper(
         raise ValueError("Unknown paper type")
     if not sections:
         raise ValueError("Select at least one section")
-    unknown = [s for s in sections if s not in PAPER_SECTIONS]
-    if unknown:
-        raise ValueError("Unknown paper section")
+    sections = unique_sections(sections)
     topic = research_prompt.strip()
     if not topic:
         raise ValueError("Enter a research prompt")

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { documentsApi, papersApi, type Paper, type ReferenceFile } from '../lib/api';
+import { documentsApi, papersApi, type PaperSummary, type ReferenceFile } from '../lib/api';
 import {
   DRAFT_DISCLAIMER,
   checksExportBlock,
@@ -13,14 +13,14 @@ const PAGE = 25;
 
 export const Library: React.FC = () => {
   const navigate = useNavigate();
-  const [papers, setPapers] = useState<Paper[]>([]);
+  const [papers, setPapers] = useState<PaperSummary[]>([]);
   const [sources, setSources] = useState<ReferenceFile[]>([]);
   const [page, setPage] = useState(1);
   const [sourcePage, setSourcePage] = useState(1);
   const [error, setError] = useState<string | null>(null);
 
   const reload = () => {
-    void papersApi.list().then(setPapers);
+    void papersApi.listAll().then(setPapers);
     void documentsApi.listReferences().then(setSources);
   };
 
@@ -30,7 +30,7 @@ export const Library: React.FC = () => {
 
   const grouped = useMemo(() => {
     const order: string[] = [];
-    const map = new Map<string, Paper[]>();
+    const map = new Map<string, PaperSummary[]>();
     for (const paper of papers) {
       const list = map.get(paper.title);
       if (!list) {
@@ -81,9 +81,13 @@ export const Library: React.FC = () => {
                         type="button"
                         className="text-primary-600"
                         onClick={() => {
-                          void papersApi.regenerate(latest.paper_id).then((row) => {
-                            navigate(`/generate/${row.paper_id}`);
-                          });
+                          setError(null);
+                          void papersApi
+                            .regenerate(latest.paper_id)
+                            .then((row) => {
+                              navigate(`/generate/${row.paper_id}`);
+                            })
+                            .catch((err) => setError(err instanceof Error ? err.message : 'Regenerate failed'));
                         }}
                       >
                         Regenerate
@@ -92,11 +96,13 @@ export const Library: React.FC = () => {
                         type="button"
                         className="text-primary-600"
                         onClick={() => {
-                          const md = paperToMarkdown(
-                            { title: latest.title, content: latest.content, version: latest.version },
-                            { checks: checksExportBlock([]), disclaimer: DRAFT_DISCLAIMER },
-                          );
-                          downloadTextFile(md, exportFileName(latest.title, latest.version, 'md'), 'text/markdown');
+                          void papersApi.get(latest.paper_id).then((full) => {
+                            const md = paperToMarkdown(
+                              { title: full.title, content: full.content, version: full.version },
+                              { checks: checksExportBlock([]), disclaimer: DRAFT_DISCLAIMER },
+                            );
+                            downloadTextFile(md, exportFileName(full.title, full.version, 'md'), 'text/markdown');
+                          });
                         }}
                       >
                         Markdown

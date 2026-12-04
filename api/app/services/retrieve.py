@@ -173,7 +173,7 @@ def retrieve_for_query_sources(
     sections: list[str] | None,
     paper_id: UUID | None = None,
 ) -> list[Passage]:
-    chosen = [s for s in (sections or list(PAPER_SECTIONS)) if s in PAPER_SECTIONS]
+    chosen = list(dict.fromkeys(s for s in (sections or PAPER_SECTIONS) if s in PAPER_SECTIONS))
     seen: set[UUID] = set()
     merged: list[Passage] = []
     for section in chosen:

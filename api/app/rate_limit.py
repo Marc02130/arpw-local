@@ -13,6 +13,7 @@ from app.models import AuthAttempt
 
 WINDOW = timedelta(hours=1)
 TOO_MANY = "Too many attempts from this network. Try again later."
+TOO_MANY_SIGN_IN = "Too many failed sign-in attempts. Try again later."
 _MAX_SOURCE_LEN = 64
 _PRUNE_BATCH = 100
 
@@ -54,6 +55,10 @@ def client_source(request: Request) -> str:
         if hops:
             return _bucket(hops[-1])
     return _bucket(peer)
+
+
+def account_source(email: str) -> str:
+    return hashlib.sha256(email.encode()).hexdigest()
 
 
 def _lock_key(kind: str, source: str) -> int:
