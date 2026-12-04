@@ -80,6 +80,32 @@ def _reserve_email(session: Session, request: Request) -> int | None:
     )
 
 
+def _reserve_login(session: Session, request: Request, email: str) -> list[int] | None:
+    """Claim a failed-sign-in slot for both the client source and the account, or None.
+
+    ``email`` must be the exact value the user lookup uses, so every spelling
+    that reaches one account spends one budget, registered or not.
+    """
+    budgets = (
+        ("login", rate_limit.client_source(request), settings.AUTH_LOGIN_FAILURES_PER_HOUR),
+        (
+            "login_account",
+            rate_limit.account_source(email),
+            settings.AUTH_LOGIN_ACCOUNT_FAILURES_PER_HOUR,
+        ),
+    )
+    attempts: list[int] = []
+    for kind, source, limit in budgets:
+        attempt = rate_limit.reserve(session, kind, source, limit)
+        if attempt is None:
+            for taken in attempts:
+                rate_limit.release(session, taken)
+            session.commit()
+            return None
+        attempts.append(attempt)
+    return attempts
+
+
 def _too_many() -> HTTPException:
     return HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=rate_limit.TOO_MANY)
 
@@ -146,19 +172,17 @@ def login(
     response: Response,
     session: Session = Depends(get_db),
 ) -> User:
-    attempt = rate_limit.reserve(
-        session,
-        "login",
-        rate_limit.client_source(request),
-        settings.AUTH_LOGIN_FAILURES_PER_HOUR,
-    )
-    if attempt is None:
-        raise _too_many()
     email = body.email.strip().lower()
+    attempts = _reserve_login(session, request, email)
+    if attempts is None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=rate_limit.TOO_MANY_SIGN_IN
+        )
     user = session.scalar(select(User).where(User.email == email))
     if not verify_password(body.password, user.password_hash if user else None) or user is None:
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    rate_limit.release(session, attempt)
+    for attempt in attempts:
+        rate_limit.release(session, attempt)
     session.commit()
     if user.email_confirmed_at is None:
         raise HTTPException(
