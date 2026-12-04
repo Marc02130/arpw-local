@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
 from fastapi import Response
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import User
@@ -58,6 +59,8 @@ def encode_token(user: User, *, expires_delta: timedelta | None = None) -> str:
         {
             "sub": str(user.id),
             "email": user.email,
+            "sv": user.session_version,
+            "jti": secrets.token_urlsafe(16),
             "iat": now,
             "exp": exp,
         },
@@ -66,9 +69,27 @@ def encode_token(user: User, *, expires_delta: timedelta | None = None) -> str:
     )
 
 
-def decode_token(token: str) -> uuid.UUID:
-    payload = jwt.decode(token, settings.JWT_SECRET, algorithms=["HS256"])
-    return uuid.UUID(payload["sub"])
+def decode_token(token: str) -> tuple[uuid.UUID, int]:
+    payload = jwt.decode(
+        token,
+        settings.JWT_SECRET,
+        algorithms=["HS256"],
+        options={"require": ["sub", "sv", "exp"]},
+    )
+    version = payload["sv"]
+    if type(version) is not int:
+        raise ValueError("invalid session version")
+    return uuid.UUID(payload["sub"]), version
+
+
+def revoke_sessions(session: Session, user: User) -> None:
+    """Invalidate every cookie issued to ``user`` so far.
+
+    The UPDATE holds the row lock until the caller commits, so a token encoded
+    for ``user`` before that commit carries exactly the new version.
+    """
+    user.session_version = User.session_version + 1
+    session.flush()
 
 
 def new_email_token() -> str:

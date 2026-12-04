@@ -1,9 +1,10 @@
 import { validateLoginFields, validatePassword } from './validateAuth'
 
 describe('validateAuth', () => {
-  it('requires 6 character passwords', () => {
-    expect(validatePassword('short')).toBe('Password must be at least 6 characters')
-    expect(validatePassword('123456')).toBeUndefined()
+  it('requires 8 character passwords', () => {
+    expect(validatePassword('short')).toBe('Password must be at least 8 characters')
+    expect(validatePassword('1234567')).toBe('Password must be at least 8 characters')
+    expect(validatePassword('12345678')).toBeUndefined()
   })
 
   it('requires name and confirm on sign up', () => {

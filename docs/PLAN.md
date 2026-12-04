@@ -54,7 +54,7 @@ PR 09 does **not** depend on PR 08: generate does not read interrogation notes. 
 - **Title:** `slice03: Cookie JWT, confirmation, password reset`
 - **Files:** `auth_utils.py`, `routers/auth.py`, `mailer.py`, `origin.py`, `deps.py`, `web` Login/VerifyEmail/Forgot + **rewritten** ResetPassword (`?token=` → POST `/api/auth/reset-password`) + AuthContext (`GET /me` only) + router shell, Jest validateAuth, unit/uat auth tests
 - **Depends on:** PR 02
-- **Description:** Register does not set cookie; **409 if email taken** (not a resend). Confirm via this stack’s Mailpit `:8026`. Invalid confirm → 302 `/verify-email?error=invalid`. Login 403 unconfirmed. Reset one-shot from query token (not GoTrue `isRecovery`). CSRF allowlist (missing Origin allowed; no forgot/reset exempt). Password min 6. Unique `token_hash`; 3600s; resend-only invalidates prior unused confirm tokens in the same transaction. AuthContext does **not** fetch `/settings/llm` yet (PR 04).
+- **Description:** Register does not set cookie; same generic 201 whether or not the email is taken (no enumeration; not a resend). Confirm via this stack’s Mailpit `:8026`. Invalid confirm → 302 `/verify-email?error=invalid`. Login 403 unconfirmed. Reset one-shot from query token (not GoTrue `isRecovery`). CSRF allowlist (missing Origin allowed; no forgot/reset exempt). Password min 8. Unique `token_hash`; 3600s; resend-only invalidates prior unused confirm tokens in the same transaction. AuthContext does **not** fetch `/settings/llm` yet (PR 04).
 
 ## PR 04 — Profile + LLM keys
 

@@ -4,14 +4,14 @@ The trigger locks the owner's users row before counting, so two transactions
 that insert for the same account are serialised and the second one counts the
 first one's committed row.
 
-Revision ID: 0006_user_paper_cap
-Revises: 0005_auth_attempts
+Revision ID: 0008_user_paper_cap
+Revises: 0007_login_account
 """
 
 from alembic import op
 
-revision = "0006_user_paper_cap"
-down_revision = "0005_auth_attempts"
+revision = "0008_user_paper_cap"
+down_revision = "0007_login_account"
 branch_labels = None
 depends_on = None
 

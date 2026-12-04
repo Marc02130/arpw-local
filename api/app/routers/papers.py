@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -24,11 +24,18 @@ from app.services.templates import (
     PAPER_SECTIONS,
     PAPER_TYPES,
     is_known_paper_type,
+    unique_sections,
 )
 
 router = APIRouter(prefix="/papers", tags=["papers"])
 
 PAPER_CAP_DETAIL = "Paper cap of 100 papers reached"
+
+# Prompts are embedded synchronously in an API worker; cap them before handlers run.
+MAX_PROMPT_CHARS = 8000
+# Retrieval embeds once per listed section, duplicates included.
+MAX_SECTIONS = len(PAPER_SECTIONS)
+SectionList = Annotated[list[str], Field(max_length=MAX_SECTIONS)]
 
 
 class PaperCreate(BaseModel):
@@ -43,19 +50,19 @@ class PaperPatch(BaseModel):
 
     title: str | None = Field(default=None, max_length=500)
     paper_type: str | None = None
-    sections: list[str] | None = None
+    sections: SectionList | None = None
     citation_style: str | None = None
     output_format: str | None = None
-    research_prompt: str | None = None
-    outline: str | None = None
+    research_prompt: str | None = Field(default=None, max_length=MAX_PROMPT_CHARS)
+    outline: str | None = Field(default=None, max_length=MAX_PROMPT_CHARS)
 
 
 class RetrieveBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    research_prompt: str = ""
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     paper_type: str
-    sections: list[str] | None = None
+    sections: SectionList | None = None
 
     @field_validator("paper_type")
     @classmethod
@@ -256,10 +263,10 @@ def patch_paper(
             raise HTTPException(status_code=422, detail="Unknown paper type")
         paper.paper_type = body.paper_type
     if body.sections is not None:
-        unknown = [s for s in body.sections if s not in PAPER_SECTIONS]
-        if unknown:
-            raise HTTPException(status_code=422, detail="Unknown paper section")
-        paper.sections = body.sections
+        try:
+            paper.sections = unique_sections(body.sections)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     if body.citation_style is not None:
         if body.citation_style not in CITATION_STYLES:
             raise HTTPException(status_code=422, detail="Unknown citation style")
@@ -409,7 +416,7 @@ def remove_pin(
 class InterrogateBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    question: str = Field(min_length=1, max_length=8000)
+    question: str = Field(min_length=1, max_length=MAX_PROMPT_CHARS)
     sources: list[str] | None = None
     filter_role: str | None = None
 
@@ -465,8 +472,8 @@ class GenerateBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     paper_type: str
-    sections: list[str]
-    research_prompt: str = ""
+    sections: SectionList
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     citation_style: str | None = None
     output_format: str | None = None
     sourceIds: list | None = None
@@ -479,8 +486,8 @@ class OutlineBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     paper_type: str
-    sections: list[str]
-    research_prompt: str = ""
+    sections: SectionList
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
 
 
 @router.post("/{paper_id}/outline")

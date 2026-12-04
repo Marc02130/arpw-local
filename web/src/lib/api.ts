@@ -63,7 +63,7 @@ export type User = {
 export const api = {
   auth: {
     register: (email: string, password: string, full_name: string) =>
-      request<User>('/auth/register', {
+      request<{ detail: string; needs_email_confirmation: boolean }>('/auth/register', {
         method: 'POST',
         body: JSON.stringify({ email, password, full_name }),
       }),

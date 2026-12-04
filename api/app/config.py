@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     LITERATURE_FILE_CAP: int = 500
     PRIMARY_FILE_CAP: int = 100
     EXAMPLE_FILE_CAP: int = 10
-    # Must match the user_papers_cap trigger (0006_user_paper_cap).
+    # Must match the user_papers_cap trigger (0008_user_paper_cap).
     PAPER_CAP: int = 100
     PAPER_LIST_LIMIT: int = 25
     UPLOAD_BATCH_SIZE: int = 10
@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     MIN_CHUNK_CHARS: int = 50
     MAX_CONTENT_CHARS: int = 2_000_000
     MAX_CHUNKS_PER_DOCUMENT: int = 2000
+    MAX_PDF_PAGES: int = 2000
+    MAX_DOCX_UNCOMPRESSED_BYTES: int = 104_857_600
+    EXTRACT_MEMORY_LIMIT_BYTES: int = 1_073_741_824
+    EXTRACT_TIMEOUT_SECONDS: int = 120
+    EXTRACT_CONCURRENCY: int = 2
     STALE_PROCESSING_SECONDS: int = 600
     UPLOAD_ROOT: str = "/data/uploads"
     SMTP_HOST: str = "mail"
@@ -51,7 +56,8 @@ class Settings(BaseSettings):
     SMTP_FROM: str = "noreply@localhost"
     EMAIL_TOKEN_TTL_SECONDS: int = 3600
     AUTH_EMAIL_RATE_PER_HOUR: int = 30
-    AUTH_LOGIN_FAILURES_PER_HOUR: int = 30
+    AUTH_LOGIN_FAILURES_PER_HOUR: int = 5
+    AUTH_LOGIN_ACCOUNT_FAILURES_PER_HOUR: int = 5
     # Peers allowed to name the client in X-Forwarded-For (the web nginx on the
     # Compose network). Only the last hop is used: nginx appends the address it
     # accepted, and everything before it is client-supplied.
