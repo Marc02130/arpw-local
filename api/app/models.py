@@ -39,6 +39,10 @@ class User(Base):
     email_confirmed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Session cookies carry this value; bumping it revokes every cookie issued before.
+    session_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
@@ -103,7 +107,9 @@ class EmailToken(Base):
 class AuthAttempt(Base):
     __tablename__ = "auth_attempts"
     __table_args__ = (
-        CheckConstraint("kind IN ('email', 'login')", name="auth_attempts_kind_check"),
+        CheckConstraint(
+            "kind IN ('email', 'login', 'login_account')", name="auth_attempts_kind_check"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

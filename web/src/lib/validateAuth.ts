@@ -1,5 +1,5 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-export const MIN_PASSWORD_LENGTH = 6
+export const MIN_PASSWORD_LENGTH = 8
 export const MIN_FULL_NAME_LENGTH = 2
 
 export const validateEmail = (email: string): string | undefined => {
@@ -11,7 +11,7 @@ export const validateEmail = (email: string): string | undefined => {
 export const validatePassword = (password: string): string | undefined => {
   if (!password) return 'Password is required'
   if (password.length < MIN_PASSWORD_LENGTH) {
-    return 'Password must be at least 6 characters'
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`
   }
   return undefined
 }

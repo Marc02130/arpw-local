@@ -307,7 +307,7 @@ Port ARPW screens that the router actually mounts (`arpw/.docs/TECHNICAL_SPECIFI
 | `/library` | `LibraryPage.tsx` | Same |
 | `/` | redirect `/dashboard` | Same |
 
-Replace `arpw/src/supabaseClient.ts` + PostgREST calls with `web/src/lib/api.ts` patterned on `ragged/web/src/lib/api.ts` (`credentials: 'include'`, `ApiError`, `arpw:unauthorized` event). AuthContext **PR 03:** `GET /api/auth/me` only; llm settings unset. **PR 04** adds `GET /api/settings/llm` after `/me`. Never put ciphertext, full key, or last4 on `/auth/me`. VerifyEmail mailbox copy is this stack’s Mailpit **`http://localhost:8026`**. Persist signup email in `location.state` (already in ARPW `Login.tsx`) for resend; resend does not need an unconfirmed cookie. Do not treat a second `POST /auth/register` as resend (409 if email taken).
+Replace `arpw/src/supabaseClient.ts` + PostgREST calls with `web/src/lib/api.ts` patterned on `ragged/web/src/lib/api.ts` (`credentials: 'include'`, `ApiError`, `arpw:unauthorized` event). AuthContext **PR 03:** `GET /api/auth/me` only; llm settings unset. **PR 04** adds `GET /api/settings/llm` after `/me`. Never put ciphertext, full key, or last4 on `/auth/me`. VerifyEmail mailbox copy is this stack’s Mailpit **`http://localhost:8026`**. Persist signup email in `location.state` (already in ARPW `Login.tsx`) for resend; resend does not need an unconfirmed cookie. Do not treat a second `POST /auth/register` as resend (it returns the same generic 201 and sends nothing).
 
 ### Auth (D2, D13)
 
@@ -332,11 +332,11 @@ users
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 ```
 
-Password hashing: copy RAGged `auth_utils.py` (SHA-256 then bcrypt, dummy hash for missing users to keep verify constant-time). Cookie: `COOKIE_NAME=arpw_session`, HttpOnly, SameSite=lax, Path=/, `COOKIE_SECURE` from env. JWT payload `{sub, email, iat, exp}`; TTL 7 days (`JWT_TTL_SECONDS=604800`). `get_current_user` reads the cookie (`ragged/api/app/deps.py`).
+Password hashing: copy RAGged `auth_utils.py` (SHA-256 then bcrypt, dummy hash for missing users to keep verify constant-time). Cookie: `COOKIE_NAME=arpw_session`, HttpOnly, SameSite=lax, Path=/, `COOKIE_SECURE` from env. JWT payload `{sub, email, sv, jti, iat, exp}`; TTL 7 days (`JWT_TTL_SECONDS=604800`). `get_current_user` reads the cookie (`ragged/api/app/deps.py`) and refuses it unless `sv` equals `users.session_version`; password reset and sign-out increment that column, revoking every earlier cookie.
 
 **Confirmed-only dependency:** `get_confirmed_user` = `get_current_user` plus `email_confirmed_at is not None`. All product routers use this. Auth routers that must work unconfirmed (resend) use `get_current_user` or are public.
 
-Minimum password length: **6** (ARPW `src/lib/validateAuth.ts`), enforced in Pydantic and DB is unnecessary if the API is the only writer.
+Minimum password length: **8** on register, login, and reset (ARPW `src/lib/validateAuth.ts`), enforced in Pydantic and DB is unnecessary if the API is the only writer.
 
 #### Email tokens
 
@@ -353,7 +353,7 @@ email_tokens
 
 Raw token is a 32-byte urlsafe secret, emailed once, stored hashed. One-shot (`used_at`). Unique index on `token_hash` (lookup + collision). TTL **3600s** for both `confirm` and `reset` (ARPW `otp_expiry = 3600`, not 24h). Rate: max 30 mails per email per hour (ARPW `[auth.rate_limit] email_sent = 30`) — count `email_tokens.created_at` for that user.
 
-Issuing a new confirm token is **only** `POST /api/auth/resend-confirmation` (and the first token created at register). `POST /api/auth/register` stays **409 if email taken** (AUTH-1 open signup; email enumeration accepted). Do not treat a second signup as resend. On resend, in the **same transaction**: `UPDATE email_tokens SET used_at = now() WHERE user_id = :id AND purpose = 'confirm' AND used_at IS NULL`, then `INSERT` the new row. Same invalidate-then-insert for reset tokens (`purpose = 'reset'`) on forgot-password. Double-submit of the same raw token: first success sets `used_at`; second is invalid (302 / 400).
+Issuing a new confirm token is **only** `POST /api/auth/resend-confirmation` (and the first token created at register). `POST /api/auth/register` returns the **same generic 201 body whether or not the email is taken** (AUTH-1 open signup; no email enumeration). The account row is created by one `INSERT … ON CONFLICT (email) DO NOTHING`, and the confirm token and mail exist only when that insert created a row. Do not treat a second signup as resend. On resend, in the **same transaction**: `UPDATE email_tokens SET used_at = now() WHERE user_id = :id AND purpose = 'confirm' AND used_at IS NULL`, then `INSERT` the new row. Same invalidate-then-insert for reset tokens (`purpose = 'reset'`) on forgot-password. Double-submit of the same raw token: first success sets `used_at`; second is invalid (302 / 400).
 
 #### Flows
 
@@ -367,7 +367,7 @@ sequenceDiagram
   API->>DB: INSERT users (email_confirmed_at NULL)
   API->>DB: INSERT email_tokens purpose=confirm
   API->>M: SMTP Confirm Your Email
-  API-->>B: 201 {id, email, full_name, needs_email_confirmation: true}<br/>NO Set-Cookie
+  API-->>B: 201 {detail, needs_email_confirmation: true}<br/>NO Set-Cookie
   B->>B: navigate /verify-email
   Note over B,M: User opens http://localhost:8026
   B->>API: GET /api/auth/confirm?token=...
@@ -379,17 +379,17 @@ sequenceDiagram
 
 | Endpoint | Behavior |
 |---|---|
-| `POST /api/auth/register` | Validate email regex, password ≥ 6, full_name ≥ 2. 409 if email taken. **Do not** set cookie. Send confirm mail. Body includes `needs_email_confirmation: true`. |
+| `POST /api/auth/register` | Validate email regex, password ≥ 8, full_name ≥ 2. Same generic 201 body whether or not the email is taken. **Do not** set cookie. Send confirm mail (after the response) only when a new account was created. Body is `{detail, needs_email_confirmation: true}`. |
 | `POST /api/auth/login` | Unknown/wrong password → 401 `"Invalid email or password"` (AUTH-6). Unconfirmed → **403** `{detail, code: "email_not_confirmed"}`. Confirmed → set cookie, return user. |
-| `POST /api/auth/logout` | Clear cookie, 204 (works without a cookie, like RAGged). |
+| `POST /api/auth/logout` | Clear cookie, 204 (works without a cookie, like RAGged). A current cookie also increments `users.session_version`, revoking every session for that user. |
 | `GET /api/auth/me` | Cookie required. Returns `UserOut` including `email_confirmed_at`, `full_name`. SPA treats missing/null confirmation as `/verify-email`. |
 | `PATCH /api/auth/me` | `{full_name}` AUTH-4. Confirmed only. |
 | `POST /api/auth/resend-confirmation` | `{email}`. Always 200 generic message. If unconfirmed user exists and under rate limit, invalidate unused prior confirm tokens (`used_at = now()`) and insert a new hash in the same transaction, then send mail. No session cookie required (signup email in `location.state`). |
 | `GET /api/auth/confirm` | Query `token`. **Browser navigation** through nginx (mail link). Success → **302** `/login?confirmed=1`. Invalid, expired, or already used → **302** `/verify-email?error=invalid` (no token echo, no JSON, no HTML error page). |
 | `POST /api/auth/forgot-password` | `{email}`. Always 200 `"If an account exists for … a reset link is on its way."` Send reset mail only for **confirmed** users. Link: `{PUBLIC_APP_URL}/reset-password?token=...`. |
-| `POST /api/auth/reset-password` | `{token, password}`. One-shot. Sets password, marks token used, **sets session cookie**. SPA goes to `/dashboard`. Invalid/expired/used → 400 `"This reset link is invalid or has expired"`. |
+| `POST /api/auth/reset-password` | `{token, password}`. One-shot. Sets password, marks token used, increments `users.session_version` (revoking earlier cookies), **sets session cookie**. SPA goes to `/dashboard`. Invalid/expired/used → 400 `"This reset link is invalid or has expired"`. |
 
-Per-source budgets (`auth_attempts`, sliding hour, `app/rate_limit.py`): register, resend, and forgot share `AUTH_EMAIL_RATE_PER_HOUR` per client source; failed logins are capped by `AUTH_LOGIN_FAILURES_PER_HOUR`. The slot is reserved and committed under a Postgres advisory lock **before** bcrypt, the user insert, or mail, so concurrent requests and both workers share one count. Over budget: register/login → **429**; resend/forgot stay 200 and send nothing. Source = the last `X-Forwarded-For` hop when the peer is in `TRUSTED_PROXY_CIDRS` (nginx appends `$remote_addr`), else the peer; IPv6 is keyed by /64.
+Per-source budgets (`auth_attempts`, sliding hour, `app/rate_limit.py`): register, resend, and forgot share `AUTH_EMAIL_RATE_PER_HOUR` per client source; failed logins are capped per client source by `AUTH_LOGIN_FAILURES_PER_HOUR` and per account (the normalised email, registered or not) by `AUTH_LOGIN_ACCOUNT_FAILURES_PER_HOUR`, both 5 by default. A login must hold a slot in both budgets; a successful password check gives its slots back. The slot is reserved and committed under a Postgres advisory lock **before** bcrypt, the user insert, or mail, so concurrent requests and both workers share one count. Over budget: register/login → **429**; resend/forgot stay 200 and send nothing. Source = the last `X-Forwarded-For` hop when the peer is in `TRUSTED_PROXY_CIDRS` (nginx appends `$remote_addr`), else the peer; IPv6 is keyed by /64.
 
 `PUBLIC_APP_URL` default `http://localhost:8082` (used in mail links). CSRF: copy `ragged/api/app/origin.py` as-is. Mutating requests with a **present** `Origin` not in `PUBLIC_ORIGINS` → 403. `localhost` and `127.0.0.1` are distinct origins; default `PUBLIC_ORIGINS` lists `http://localhost:8082` (and `:3001`), not `http://127.0.0.1:8082`. Operator scripts that send `Origin` (`dogfood.py`) must use `DOGFOOD_BASE_URL=http://localhost:8082` or extend the allowlist. **Missing Origin is allowed** (curl, Compose tests). Exempt only `POST /api/auth/login` and `POST /api/auth/register` (RAGged). Do **not** special-case forgot/reset — the SPA on `:8082`/`:3001` sends an allowed Origin; Mailpit does not POST those paths. Confirm is GET (no CSRF). SameSite=lax mitigates cross-site cookie POSTs.
 
@@ -397,7 +397,7 @@ Per-source budgets (`auth_attempts`, sliding hour, `app/rate_limit.py`): registe
 
 1. Mail link lands on `{PUBLIC_APP_URL}/reset-password?token=...`.
 2. Component reads `token` from `useSearchParams`. No token (or empty) → existing copy “This reset link is invalid or has expired” + link to `/forgot-password` (keep that UI).
-3. Submit → `POST /api/auth/reset-password` `{token, password}` (min 6, confirm match client-side).
+3. Submit → `POST /api/auth/reset-password` `{token, password}` (min 8, confirm match client-side).
 4. Success → cookie + `navigate('/dashboard', { replace: true })`.
 5. Ignore any leftover `arpw_session` until reset succeeds (do not treat `/reset-password` as a logged-in shell).
 
@@ -800,7 +800,7 @@ There is no prior arpw-local API. This is the contract the SPA and tests lock. P
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/auth/register` | `{email, password, full_name}` → 201 `UserOut` + `needs_email_confirmation`; no cookie |
+| POST | `/auth/register` | `{email, password, full_name}` → 201 `{detail, needs_email_confirmation}` (same for taken emails); no cookie |
 | POST | `/auth/login` | `{email, password}` → 200 + cookie; 403 `email_not_confirmed`; 401 invalid |
 | POST | `/auth/logout` | 204 |
 | GET | `/auth/me` | `UserOut` |
@@ -1192,7 +1192,7 @@ Legend: **Keep** = same user-visible behavior; **Adapt** = same requirement, dif
 
 | ID | Requirement | Decision | Notes |
 |---|---|---|---|
-| AUTH-1 | Email/password signup/signin, open signup | **Adapt** | FastAPI + cookie JWT, not Supabase Auth. Password min 6 kept. Duplicate email → **409** (not silent resend). |
+| AUTH-1 | Email/password signup/signin, open signup | **Adapt** | FastAPI + cookie JWT, not Supabase Auth. Password min 8. Duplicate email → same generic 201 as a new signup, no mail (not a resend; no enumeration). |
 | AUTH-2 | Session persist/restore; sign out | **Adapt** | HttpOnly `arpw_session` cookie (RAGged), not `localStorage` JWT. |
 | AUTH-3 | Create profile on signup | **Adapt** | Folded into `users` (full_name). Created at register. |
 | AUTH-4 | Profile: edit full name | **Keep** | `PATCH /api/auth/me`. |

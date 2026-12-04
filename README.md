@@ -35,7 +35,7 @@ Open **http://localhost:8082/**. Health: `GET http://localhost:8082/api/health` 
 
 ### Step 2: Sign up and confirm
 
-1. Create an account (password at least 6 characters).
+1. Create an account (password at least 8 characters).
 2. Open Mailpit at [http://localhost:8026](http://localhost:8026) and sign in as `MAILPIT_USER` / `MAILPIT_PASSWORD` from `.env`.
 3. Follow the confirm link. You land on sign-in; then the dashboard.
 
