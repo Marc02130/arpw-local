@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -22,6 +22,7 @@ from app.services.templates import (
     PAPER_SECTIONS,
     PAPER_TYPES,
     is_known_paper_type,
+    unique_sections,
 )
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -30,6 +31,7 @@ router = APIRouter(prefix="/papers", tags=["papers"])
 MAX_PROMPT_CHARS = 8000
 # Retrieval embeds once per listed section, duplicates included.
 MAX_SECTIONS = len(PAPER_SECTIONS)
+SectionList = Annotated[list[str], Field(max_length=MAX_SECTIONS)]
 
 
 class PaperCreate(BaseModel):
@@ -44,7 +46,7 @@ class PaperPatch(BaseModel):
 
     title: str | None = Field(default=None, max_length=500)
     paper_type: str | None = None
-    sections: list[str] | None = Field(default=None, max_length=MAX_SECTIONS)
+    sections: SectionList | None = None
     citation_style: str | None = None
     output_format: str | None = None
     research_prompt: str | None = Field(default=None, max_length=MAX_PROMPT_CHARS)
@@ -56,7 +58,7 @@ class RetrieveBody(BaseModel):
 
     research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     paper_type: str
-    sections: list[str] | None = Field(default=None, max_length=MAX_SECTIONS)
+    sections: SectionList | None = None
 
     @field_validator("paper_type")
     @classmethod
@@ -192,10 +194,10 @@ def patch_paper(
             raise HTTPException(status_code=422, detail="Unknown paper type")
         paper.paper_type = body.paper_type
     if body.sections is not None:
-        unknown = [s for s in body.sections if s not in PAPER_SECTIONS]
-        if unknown:
-            raise HTTPException(status_code=422, detail="Unknown paper section")
-        paper.sections = body.sections
+        try:
+            paper.sections = unique_sections(body.sections)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     if body.citation_style is not None:
         if body.citation_style not in CITATION_STYLES:
             raise HTTPException(status_code=422, detail="Unknown citation style")
@@ -402,7 +404,7 @@ class GenerateBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     paper_type: str
-    sections: list[str] = Field(max_length=MAX_SECTIONS)
+    sections: SectionList
     research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     citation_style: str | None = None
     output_format: str | None = None
@@ -416,7 +418,7 @@ class OutlineBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     paper_type: str
-    sections: list[str] = Field(max_length=MAX_SECTIONS)
+    sections: SectionList
     research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
 
 
