@@ -781,6 +781,9 @@ SMTP_FROM=noreply@localhost
 | `EXTRACT_CONCURRENCY` | `2` | Parser children per API worker; further uploads wait for a slot |
 | `REFERENCE_FILE_CAP` | `500` | `count(*)` all statuses |
 | `EXAMPLE_FILE_CAP` | `10` | `count(*)` all statuses |
+| `INTERROGATION_TURNS_PER_PAPER` | `40` | Stored turns (two per question) on one draft |
+| `INTERROGATION_TURNS_PER_USER` | `64` | Stored turns across all of a user's drafts |
+| `INTERROGATION_PAGE_SIZE` | `20` | Most turns one `GET /papers/{id}/interrogation` returns |
 | `UPLOAD_BATCH_SIZE` | `10` | Client drop limit only; API accepts one file |
 | `SPA_UPLOAD_CONCURRENCY` | `10` | In-flight POSTs (`web/src/components/UploadZone.tsx` `CONCURRENCY = 10`; `api/app/config.py`). uvicorn still `--workers 2`; extra POSTs wait in nginx |
 | `INGEST_VISIBLE_CHUNKS_MS` | `120000` | NFR-4 per file |
@@ -862,8 +865,9 @@ Index labels (port `documentStore.ts`): `ready` → `Indexed (N chunks)`; `proce
 | GET | `/papers/{id}/pins` | |
 | POST | `/papers/{id}/pins` | `{vector_id, file_id, target_section?}` — reject examples, other users, `target_section=Interrogate` |
 | DELETE | `/papers/{id}/pins/{pin_id}` | |
-| GET | `/papers/{id}/interrogation` | Turns oldest-first |
-| POST | `/papers/{id}/interrogation` | `{question, sources?}`. Default `sources=["literature"]`. Allowed: `literature`, `primary`, `examples`. Map leftover `filter_role` then strip. **Check selected provider key before retrieve**; 400 `missing_llm_key` even if nothing would match. Empty retrieve → canned message, no LLM call. Literature quota 16/20 when literature is included |
+| GET | `/papers/{id}/interrogation` | `?limit=&offset=`. One page of at most `INTERROGATION_PAGE_SIZE` turns, oldest-first within the page; `offset` counts back from the newest turn. A larger `limit` is clamped |
+| DELETE | `/papers/{id}/interrogation` | Clear this draft's turns; frees room under both turn caps |
+| POST | `/papers/{id}/interrogation` | `{question, sources?}`. Default `sources=["literature"]`. Allowed: `literature`, `primary`, `examples`. Map leftover `filter_role` then strip. **Check selected provider key before retrieve**; 400 `missing_llm_key` even if nothing would match. Then, under the user row lock, count turns and reserve the user turn plus a pending assistant turn; 409 `interrogation_history_full` (nothing stored) when the draft or the account would pass its cap. Empty retrieve → canned message, no LLM call. A failed retrieve or LLM call deletes the reserved turns. Literature quota 16/20 when literature is included |
 | POST | `/papers/{id}/retrieve` | `{research_prompt, paper_type, sections?}` Query sources; MiniLM only; no Grok |
 | POST | `/papers/{id}/outline` | `{paper_type, sections, research_prompt}` — client type/sections used for retrieve; outline saved on the row; nginx 600s |
 | POST | `/papers/{id}/generate` | `{paper_type, sections, research_prompt, citation_style?, output_format?}`. Validate style APA/MLA/Chicago and format word/markdown when present. **Never write `paper_type`.** Strip `sourceIds`/`source_ids`/`systemPrompt`/`system_prompt` then `extra=forbid` (those two must not 422 leftover UAT clients; test they do not affect retrieve). 400 `missing_llm_key`. nginx 2100s |

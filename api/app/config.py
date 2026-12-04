@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # Must match the user_papers_cap trigger (0008_user_paper_cap).
     PAPER_CAP: int = 100
     PAPER_LIST_LIMIT: int = 25
+    # Stored rows, two per question (user + assistant).
+    INTERROGATION_TURNS_PER_PAPER: int = 40
+    INTERROGATION_TURNS_PER_USER: int = 64
+    INTERROGATION_PAGE_SIZE: int = 20
     UPLOAD_BATCH_SIZE: int = 10
     SPA_UPLOAD_CONCURRENCY: int = 10
     CHUNK_SIZE: int = 1000

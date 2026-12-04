@@ -157,6 +157,9 @@ export const PAPER_SECTIONS = [
   'Conclusion',
   'References',
 ] as const;
+// Matches INTERROGATION_PAGE_SIZE in api/app/config.py.
+export const INTERROGATION_PAGE_SIZE = 20;
+
 export const CITATION_STYLES = ['APA', 'MLA', 'Chicago'] as const;
 export const OUTPUT_FORMATS = ['markdown', 'word'] as const;
 
@@ -235,10 +238,11 @@ export const papersApi = {
   pin: (id: string, body: { vector_id: string; file_id: string; target_section?: string | null }) =>
     request<Pin>(`/papers/${id}/pins`, { method: 'POST', body: JSON.stringify(body) }),
   unpin: (id: string, pinId: string) => request<void>(`/papers/${id}/pins/${pinId}`, { method: 'DELETE' }),
-  interrogation: (id: string) =>
+  interrogation: (id: string, offset = 0) =>
     request<Array<{ turn_id: string; role: string; content: string; passages: Passage[]; created_at: string }>>(
-      `/papers/${id}/interrogation`,
+      `/papers/${id}/interrogation?limit=${INTERROGATION_PAGE_SIZE}&offset=${offset}`,
     ),
+  clearInterrogation: (id: string) => request<void>(`/papers/${id}/interrogation`, { method: 'DELETE' }),
   ask: (id: string, question: string, sources: string[]) =>
     request<{ answer: string; passages: Passage[]; sources: string[] }>(`/papers/${id}/interrogation`, {
       method: 'POST',

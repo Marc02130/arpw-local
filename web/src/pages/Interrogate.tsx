@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { papersApi, type Passage } from '../lib/api';
+import { INTERROGATION_PAGE_SIZE, papersApi, type Passage } from '../lib/api';
 
 const OPTIONS = [
   { id: 'literature', label: 'Supporting papers (literature)' },
@@ -16,11 +16,39 @@ export const Interrogate: React.FC = () => {
   const [lastPassages, setLastPassages] = useState<Passage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hasEarlier, setHasEarlier] = useState(false);
 
   useEffect(() => {
     if (!paperId) return;
-    void papersApi.interrogation(paperId).then(setTurns);
+    void papersApi.interrogation(paperId).then((page) => {
+      setTurns(page);
+      setHasEarlier(page.length === INTERROGATION_PAGE_SIZE);
+    });
   }, [paperId]);
+
+  const loadEarlier = async () => {
+    if (!paperId) return;
+    try {
+      const page = await papersApi.interrogation(paperId, turns.length);
+      setTurns((prev) => [...page, ...prev]);
+      setHasEarlier(page.length === INTERROGATION_PAGE_SIZE);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load earlier turns');
+    }
+  };
+
+  const clearHistory = async () => {
+    if (!paperId || !window.confirm('Clear this draft’s chat history?')) return;
+    try {
+      await papersApi.clearInterrogation(paperId);
+      setTurns([]);
+      setHasEarlier(false);
+      setLastPassages([]);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not clear history');
+    }
+  };
 
   const toggle = (id: string) => {
     setSources((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
@@ -92,8 +120,22 @@ export const Interrogate: React.FC = () => {
         >
           {busy ? 'Asking…' : 'Ask'}
         </button>
+        {turns.length ? (
+          <button
+            type="button"
+            className="ml-3 text-sm text-gray-600 underline"
+            onClick={() => void clearHistory()}
+          >
+            Clear history
+          </button>
+        ) : null}
       </div>
       <div className="space-y-3">
+        {hasEarlier ? (
+          <button type="button" className="text-sm text-primary-600" onClick={() => void loadEarlier()}>
+            Load earlier turns
+          </button>
+        ) : null}
         {turns.map((turn, i) => (
           <div key={i} className="bg-white rounded shadow p-4 text-sm">
             <p className="text-xs text-gray-500 mb-1">{turn.role}</p>

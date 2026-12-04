@@ -423,13 +423,17 @@ class InterrogateBody(BaseModel):
 
 @router.get("/{paper_id}/interrogation")
 def get_interrogation(
+    limit: int | None = Query(None, ge=1),
+    offset: int = Query(0, ge=0, le=1_000_000),
     paper: UserPaper = Depends(get_owned_paper),
     session: Session = Depends(get_db),
     user: User = Depends(get_confirmed_user),
 ) -> list[dict]:
     from app.services import interrogate as interrogate_service
 
-    turns = interrogate_service.list_turns(session, paper.paper_id, user.id)
+    turns = interrogate_service.list_turns(
+        session, paper.paper_id, user.id, limit=limit, offset=offset
+    )
     return [
         {
             "turn_id": str(t.turn_id),
@@ -441,6 +445,17 @@ def get_interrogation(
         }
         for t in turns
     ]
+
+
+@router.delete("/{paper_id}/interrogation", status_code=status.HTTP_204_NO_CONTENT)
+def clear_interrogation(
+    paper: UserPaper = Depends(get_owned_paper),
+    session: Session = Depends(get_db),
+    user: User = Depends(get_confirmed_user),
+) -> None:
+    from app.services import interrogate as interrogate_service
+
+    interrogate_service.clear_turns(session, paper.paper_id, user.id)
 
 
 @router.post("/{paper_id}/interrogation")
@@ -461,6 +476,10 @@ def post_interrogation(
     except MissingLlmKey as exc:
         raise HTTPException(
             status_code=400, detail={"code": exc.code, "detail": str(exc)}
+        ) from exc
+    except interrogate_service.HistoryFull as exc:
+        raise HTTPException(
+            status_code=409, detail={"code": exc.code, "detail": str(exc)}
         ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
