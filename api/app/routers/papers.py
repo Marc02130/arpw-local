@@ -27,7 +27,11 @@ from app.services.templates import (
 
 router = APIRouter(prefix="/papers", tags=["papers"])
 
-SectionList = Annotated[list[str], Field(max_length=len(PAPER_SECTIONS))]
+# Prompts are embedded synchronously in an API worker; cap them before handlers run.
+MAX_PROMPT_CHARS = 8000
+# Retrieval embeds once per listed section, duplicates included.
+MAX_SECTIONS = len(PAPER_SECTIONS)
+SectionList = Annotated[list[str], Field(max_length=MAX_SECTIONS)]
 
 
 class PaperCreate(BaseModel):
@@ -45,14 +49,14 @@ class PaperPatch(BaseModel):
     sections: SectionList | None = None
     citation_style: str | None = None
     output_format: str | None = None
-    research_prompt: str | None = None
-    outline: str | None = None
+    research_prompt: str | None = Field(default=None, max_length=MAX_PROMPT_CHARS)
+    outline: str | None = Field(default=None, max_length=MAX_PROMPT_CHARS)
 
 
 class RetrieveBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    research_prompt: str = ""
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     paper_type: str
     sections: SectionList | None = None
 
@@ -344,7 +348,7 @@ def remove_pin(
 class InterrogateBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    question: str = Field(min_length=1, max_length=8000)
+    question: str = Field(min_length=1, max_length=MAX_PROMPT_CHARS)
     sources: list[str] | None = None
     filter_role: str | None = None
 
@@ -401,7 +405,7 @@ class GenerateBody(BaseModel):
 
     paper_type: str
     sections: SectionList
-    research_prompt: str = ""
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
     citation_style: str | None = None
     output_format: str | None = None
     sourceIds: list | None = None
@@ -415,7 +419,7 @@ class OutlineBody(BaseModel):
 
     paper_type: str
     sections: SectionList
-    research_prompt: str = ""
+    research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
 
 
 @router.post("/{paper_id}/outline")

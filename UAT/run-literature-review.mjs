@@ -39,14 +39,32 @@ function looksLikePath(value) {
   return t.startsWith('/') || t.startsWith('./') || t.startsWith('../') || t.includes('\\')
 }
 
+function dotenvValue(name) {
+  const envPath = path.join(ROOT, '.env')
+  if (!fs.existsSync(envPath)) return ''
+  let value = ''
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    if (line.startsWith(`${name}=`)) value = line.slice(name.length + 1).trim()
+  }
+  return value
+}
+
+function mailpitHeaders() {
+  const user = process.env.MAILPIT_USER || dotenvValue('MAILPIT_USER') || 'mailpit'
+  const password = process.env.MAILPIT_PASSWORD || dotenvValue('MAILPIT_PASSWORD')
+  if (!password) throw new Error('set MAILPIT_PASSWORD (env or .env) to read Mailpit')
+  return { Authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}` }
+}
+
 async function confirmFromMailpit(email) {
+  const headers = mailpitHeaders()
   for (let i = 0; i < 30; i++) {
-    const list = await fetch(`${MAILPIT}/api/v1/messages`).then((r) => r.json())
+    const list = await fetch(`${MAILPIT}/api/v1/messages`, { headers }).then((r) => r.json())
     const messages = list.messages || []
     for (const msg of messages) {
       const blob = JSON.stringify(msg)
       if (!blob.includes(email.split('@')[0])) continue
-      const full = await fetch(`${MAILPIT}/api/v1/message/${msg.ID}`).then((r) => r.json())
+      const full = await fetch(`${MAILPIT}/api/v1/message/${msg.ID}`, { headers }).then((r) => r.json())
       const text = JSON.stringify(full)
       const m = text.match(/http:\/\/localhost:8082\/api\/auth\/confirm\?token=[^"\\\s]+/)
       if (m) {

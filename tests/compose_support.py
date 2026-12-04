@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import shutil
 import subprocess
 import time
@@ -21,7 +22,10 @@ def docker_available() -> bool:
 def ensure_env() -> None:
     env_path = ROOT / ".env"
     if not env_path.exists():
-        env_path.write_text(ENV_EXAMPLE.read_text())
+        text = ENV_EXAMPLE.read_text().replace(
+            "\nMAILPIT_PASSWORD=\n", f"\nMAILPIT_PASSWORD={secrets.token_hex(16)}\n"
+        )
+        env_path.write_text(text)
 
 
 def compose(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
