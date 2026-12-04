@@ -332,7 +332,7 @@ users
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 ```
 
-Password hashing: copy RAGged `auth_utils.py` (SHA-256 then bcrypt, dummy hash for missing users to keep verify constant-time). Cookie: `COOKIE_NAME=arpw_session`, HttpOnly, SameSite=lax, Path=/, `COOKIE_SECURE` from env. JWT payload `{sub, email, iat, exp}`; TTL 7 days (`JWT_TTL_SECONDS=604800`). `get_current_user` reads the cookie (`ragged/api/app/deps.py`).
+Password hashing: copy RAGged `auth_utils.py` (SHA-256 then bcrypt, dummy hash for missing users to keep verify constant-time). Cookie: `COOKIE_NAME=arpw_session`, HttpOnly, SameSite=lax, Path=/, `COOKIE_SECURE` from env. JWT payload `{sub, email, sv, jti, iat, exp}`; TTL 7 days (`JWT_TTL_SECONDS=604800`). `get_current_user` reads the cookie (`ragged/api/app/deps.py`) and refuses it unless `sv` equals `users.session_version`; password reset and sign-out increment that column, revoking every earlier cookie.
 
 **Confirmed-only dependency:** `get_confirmed_user` = `get_current_user` plus `email_confirmed_at is not None`. All product routers use this. Auth routers that must work unconfirmed (resend) use `get_current_user` or are public.
 
@@ -381,13 +381,13 @@ sequenceDiagram
 |---|---|
 | `POST /api/auth/register` | Validate email regex, password ≥ 6, full_name ≥ 2. Same generic 201 body whether or not the email is taken. **Do not** set cookie. Send confirm mail (after the response) only when a new account was created. Body is `{detail, needs_email_confirmation: true}`. |
 | `POST /api/auth/login` | Unknown/wrong password → 401 `"Invalid email or password"` (AUTH-6). Unconfirmed → **403** `{detail, code: "email_not_confirmed"}`. Confirmed → set cookie, return user. |
-| `POST /api/auth/logout` | Clear cookie, 204 (works without a cookie, like RAGged). |
+| `POST /api/auth/logout` | Clear cookie, 204 (works without a cookie, like RAGged). A current cookie also increments `users.session_version`, revoking every session for that user. |
 | `GET /api/auth/me` | Cookie required. Returns `UserOut` including `email_confirmed_at`, `full_name`. SPA treats missing/null confirmation as `/verify-email`. |
 | `PATCH /api/auth/me` | `{full_name}` AUTH-4. Confirmed only. |
 | `POST /api/auth/resend-confirmation` | `{email}`. Always 200 generic message. If unconfirmed user exists and under rate limit, invalidate unused prior confirm tokens (`used_at = now()`) and insert a new hash in the same transaction, then send mail. No session cookie required (signup email in `location.state`). |
 | `GET /api/auth/confirm` | Query `token`. **Browser navigation** through nginx (mail link). Success → **302** `/login?confirmed=1`. Invalid, expired, or already used → **302** `/verify-email?error=invalid` (no token echo, no JSON, no HTML error page). |
 | `POST /api/auth/forgot-password` | `{email}`. Always 200 `"If an account exists for … a reset link is on its way."` Send reset mail only for **confirmed** users. Link: `{PUBLIC_APP_URL}/reset-password?token=...`. |
-| `POST /api/auth/reset-password` | `{token, password}`. One-shot. Sets password, marks token used, **sets session cookie**. SPA goes to `/dashboard`. Invalid/expired/used → 400 `"This reset link is invalid or has expired"`. |
+| `POST /api/auth/reset-password` | `{token, password}`. One-shot. Sets password, marks token used, increments `users.session_version` (revoking earlier cookies), **sets session cookie**. SPA goes to `/dashboard`. Invalid/expired/used → 400 `"This reset link is invalid or has expired"`. |
 
 Per-source budgets (`auth_attempts`, sliding hour, `app/rate_limit.py`): register, resend, and forgot share `AUTH_EMAIL_RATE_PER_HOUR` per client source; failed logins are capped by `AUTH_LOGIN_FAILURES_PER_HOUR`. The slot is reserved and committed under a Postgres advisory lock **before** bcrypt, the user insert, or mail, so concurrent requests and both workers share one count. Over budget: register/login → **429**; resend/forgot stay 200 and send nothing. Source = the last `X-Forwarded-For` hop when the peer is in `TRUSTED_PROXY_CIDRS` (nginx appends `$remote_addr`), else the peer; IPv6 is keyed by /64.
 

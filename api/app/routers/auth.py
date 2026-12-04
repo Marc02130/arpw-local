@@ -24,13 +24,14 @@ from app.auth_utils import (
     hash_email_token,
     hash_password,
     new_email_token,
+    revoke_sessions,
     set_session_cookie,
     clear_session_cookie,
     verify_password,
 )
 from app.config import settings
 from app.db import get_db
-from app.deps import get_confirmed_user, get_current_user
+from app.deps import get_confirmed_user, get_current_user, session_user
 from app.mailer import send_confirm_email, send_reset_email
 from app.models import EmailToken, User
 from app.schemas import (
@@ -172,7 +173,11 @@ def login(
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response) -> None:
+def logout(request: Request, response: Response, session: Session = Depends(get_db)) -> None:
+    user = session_user(request, session)
+    if user is not None:
+        revoke_sessions(session, user)
+        session.commit()
     clear_session_cookie(response)
 
 
@@ -278,7 +283,9 @@ def reset_password(
     row.used_at = _now()
     user.password_hash = hash_password(body.password)
     user.updated_at = _now()
+    revoke_sessions(session, user)
+    token = encode_token(user)
     session.commit()
     session.refresh(user)
-    set_session_cookie(response, encode_token(user))
+    set_session_cookie(response, token)
     return user
