@@ -848,8 +848,8 @@ Index labels (port `documentStore.ts`): `ready` → `Indexed (N chunks)`; `proce
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/papers` | Own papers, newest first; library paginates 25 titles client-side (or `?limit&offset`) |
-| POST | `/papers` | Create draft: `{title, paper_type}`. Server fills `citation_style=APA`, `output_format=markdown`, `sections=DEFAULT_PAPER_SECTIONS`. `paper_type` must be one of the four dropdown values (422 otherwise) |
+| GET | `/papers` | Own papers, newest first, `?limit&offset` (default and max `limit` 25). Summary rows only: no `content`, `outline`, `research_prompt`, or `attribution` (use `GET /papers/{paper_id}`) |
+| POST | `/papers` | Create draft: `{title, paper_type}`. Server fills `citation_style=APA`, `output_format=markdown`, `sections=DEFAULT_PAPER_SECTIONS`. `paper_type` must be one of the four dropdown values (422 otherwise). At most 100 papers per user (every status, regenerated versions included): 413 `"Paper cap of 100 papers reached"` from the API (`users` row locked through the insert) and from trigger `user_papers_cap` |
 | GET | `/papers/{paper_id}` | Full row + `reference_count` + `attribution` (for DraftPreview) |
 | PATCH | `/papers/{paper_id}` | Config: title, type, sections, style, format, research_prompt, outline. Type/style/format must be dropdown enums (422 otherwise). Must not require client `attribution`. Generate must not be the writer of `paper_type`. |
 | DELETE | `/papers/{paper_id}` | Confirm in UI; cascade pins/notes/paper_references |

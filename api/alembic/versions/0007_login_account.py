@@ -1,13 +1,13 @@
 """Per-account budget for failed sign-in.
 
-Revision ID: 0006_login_account
-Revises: 0005_auth_attempts
+Revision ID: 0007_login_account
+Revises: 0006_users_session_version
 """
 
 from alembic import op
 
-revision = "0006_login_account"
-down_revision = "0005_auth_attempts"
+revision = "0007_login_account"
+down_revision = "0006_users_session_version"
 branch_labels = None
 depends_on = None
 

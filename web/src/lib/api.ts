@@ -177,6 +177,10 @@ export type Paper = {
   reference_count: number;
 };
 
+export type PaperSummary = Omit<Paper, 'content' | 'research_prompt' | 'outline' | 'attribution'>;
+
+export const PAPER_LIST_PAGE = 25;
+
 export type Passage = {
   vector_id: string;
   file_id: string;
@@ -205,7 +209,16 @@ export type Pin = {
 };
 
 export const papersApi = {
-  list: () => request<Paper[]>('/papers'),
+  list: (limit = PAPER_LIST_PAGE, offset = 0) =>
+    request<PaperSummary[]>(`/papers?limit=${limit}&offset=${offset}`),
+  listAll: async (): Promise<PaperSummary[]> => {
+    const rows: PaperSummary[] = [];
+    for (;;) {
+      const page = await papersApi.list(PAPER_LIST_PAGE, rows.length);
+      rows.push(...page);
+      if (page.length < PAPER_LIST_PAGE) return rows;
+    }
+  },
   create: (title: string, paper_type: string) =>
     request<Paper>('/papers', { method: 'POST', body: JSON.stringify({ title, paper_type }) }),
   get: (id: string) => request<Paper>(`/papers/${id}`),

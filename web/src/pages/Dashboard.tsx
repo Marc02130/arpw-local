@@ -1,7 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { documentsApi, PAPER_TYPES, papersApi, type ExampleFile, type Paper, type ReferenceFile } from '../lib/api';
+import {
+  documentsApi,
+  PAPER_TYPES,
+  papersApi,
+  type ExampleFile,
+  type PaperSummary,
+  type ReferenceFile,
+} from '../lib/api';
 import { UploadZone } from '../components/UploadZone';
 
 function statusLabel(status: string, chunks: number): string {
@@ -15,14 +22,15 @@ export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const [references, setReferences] = useState<ReferenceFile[]>([]);
   const [examples, setExamples] = useState<ExampleFile[]>([]);
-  const [papers, setPapers] = useState<Paper[]>([]);
+  const [papers, setPapers] = useState<PaperSummary[]>([]);
   const [title, setTitle] = useState('');
   const [paperType, setPaperType] = useState('Empirical Study');
+  const [paperError, setPaperError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     void documentsApi.listReferences().then(setReferences);
     void documentsApi.listExamples().then(setExamples);
-    void papersApi.list().then(setPapers);
+    void papersApi.listAll().then(setPapers);
   }, []);
 
   useEffect(() => {
@@ -75,14 +83,19 @@ export const Dashboard: React.FC = () => {
             type="button"
             className="bg-primary-600 text-white rounded px-4 py-2 text-sm"
             onClick={() => {
-              void papersApi.create(title, paperType).then((paper) => {
-                navigate(`/generate/${paper.paper_id}`);
-              });
+              setPaperError(null);
+              void papersApi
+                .create(title, paperType)
+                .then((paper) => {
+                  navigate(`/generate/${paper.paper_id}`);
+                })
+                .catch((err) => setPaperError(err instanceof Error ? err.message : 'Could not start paper'));
             }}
           >
             Start paper
           </button>
         </div>
+        {paperError ? <p className="text-sm text-red-600">{paperError}</p> : null}
         {papers.length ? (
           <ul className="text-sm divide-y">
             {papers.map((p) => (
