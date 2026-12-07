@@ -167,6 +167,10 @@ def patch_reference(
     user: User = Depends(get_confirmed_user),
     session: Session = Depends(get_db),
 ) -> Reference:
+    if body.source_role is not None:
+        # Held until commit, and taken before the reference is read, so the role
+        # and count below cannot be stale when the change is saved.
+        session.execute(select(User).where(User.id == user.id).with_for_update())
     doc = session.get(Reference, file_id)
     if doc is None or doc.user_id != user.id:
         raise HTTPException(status_code=404, detail="Reference not found")
