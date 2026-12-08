@@ -44,9 +44,12 @@ module.exports = (_env, argv) => {
         : []),
     ],
     devServer: {
+      // Loopback only, and xfwd appends the real peer: the API keys auth
+      // budgets on the last X-Forwarded-For hop it is given.
+      host: '127.0.0.1',
       port: 3001,
       historyApiFallback: true,
-      proxy: [{ context: ['/api'], target: 'http://localhost:8002' }],
+      proxy: [{ context: ['/api'], target: 'http://127.0.0.1:8002', xfwd: true }],
     },
     devtool: isProd ? 'source-map' : 'eval-cheap-module-source-map',
   };

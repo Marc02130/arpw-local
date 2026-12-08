@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import socket
+import threading
+import time
 from datetime import timedelta
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 
@@ -16,6 +19,9 @@ TOO_MANY = "Too many attempts from this network. Try again later."
 TOO_MANY_SIGN_IN = "Too many failed sign-in attempts. Try again later."
 _MAX_SOURCE_LEN = 64
 _PRUNE_BATCH = 100
+_PROXY_TTL_SECONDS = 30.0
+_proxy_lock = threading.Lock()
+_proxy_cache: tuple[tuple[str, ...], float, frozenset[IPv4Address | IPv6Address]] | None = None
 
 
 def _parse_ip(host: str) -> IPv4Address | IPv6Address | None:
@@ -38,9 +44,37 @@ def _bucket(host: str) -> str:
     return str(addr)
 
 
+def _resolve(host: str) -> set[IPv4Address | IPv6Address]:
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return set()
+    return {addr for info in infos if (addr := _parse_ip(str(info[4][0]))) is not None}
+
+
+def _proxy_addresses() -> frozenset[IPv4Address | IPv6Address]:
+    """Current addresses of TRUSTED_PROXY_HOSTS, re-resolved so a restarted proxy keeps trust."""
+    global _proxy_cache
+    hosts = tuple(settings.trusted_proxy_hosts)
+    if not hosts:
+        return frozenset()
+    with _proxy_lock:
+        cached = _proxy_cache
+        now = time.monotonic()
+        if cached is not None and cached[0] == hosts and now - cached[1] < _PROXY_TTL_SECONDS:
+            return cached[2]
+        resolved = frozenset(addr for host in hosts for addr in _resolve(host))
+        _proxy_cache = (hosts, now, resolved)
+        return resolved
+
+
 def _trusted_proxy(host: str) -> bool:
     addr = _parse_ip(host)
-    return addr is not None and any(addr in net for net in settings.trusted_proxy_networks)
+    if addr is None:
+        return False
+    if any(addr in net for net in settings.trusted_proxy_networks):
+        return True
+    return addr in _proxy_addresses()
 
 
 def client_source(request: Request) -> str:
