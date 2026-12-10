@@ -62,12 +62,14 @@ class Settings(BaseSettings):
     AUTH_EMAIL_RATE_PER_HOUR: int = 30
     AUTH_LOGIN_FAILURES_PER_HOUR: int = 5
     AUTH_LOGIN_ACCOUNT_FAILURES_PER_HOUR: int = 5
-    # Peers allowed to name the client in X-Forwarded-For (the web nginx on the
-    # Compose network). Only the last hop is used: nginx appends the address it
-    # accepted, and everything before it is client-supplied.
-    TRUSTED_PROXY_CIDRS: str = (
-        "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
-    )
+    # Peers allowed to name the client in X-Forwarded-For. Only the last hop is
+    # used, so every peer listed here must append the address it accepted (nginx
+    # $proxy_add_x_forwarded_for); everything before that hop is client-supplied.
+    # Hosts are resolved by name, so the default "web" is the Compose nginx and
+    # not the bridge gateway that published ports and other local clients arrive
+    # from. Only list CIDRs whose every address is such a proxy.
+    TRUSTED_PROXY_HOSTS: str = "web"
+    TRUSTED_PROXY_CIDRS: str = ""
     BCRYPT_ROUNDS: int = 12
     DB_POOL_SIZE: int = 5
     DB_MAX_OVERFLOW: int = 5
@@ -95,6 +97,10 @@ class Settings(BaseSettings):
             for cidr in self.TRUSTED_PROXY_CIDRS.split(",")
             if cidr.strip()
         ]
+
+    @property
+    def trusted_proxy_hosts(self) -> list[str]:
+        return [host.strip() for host in self.TRUSTED_PROXY_HOSTS.split(",") if host.strip()]
 
     @property
     def public_origin_list(self) -> list[str]:
