@@ -17,7 +17,7 @@ services:
 
   mail:
     # Pinned: older images ignore MP_UI_AUTH, which would leave the mailbox open.
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.0
     environment:
       # Confirm and reset links land here, so the UI and API always need a password.
       MP_UI_AUTH: "${MAILPIT_USER:-mailpit}:${MAILPIT_PASSWORD:?set MAILPIT_PASSWORD in .env}"

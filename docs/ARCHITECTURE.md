@@ -190,7 +190,7 @@ Compose services (follow `ragged/docker-compose.yml`, plus this stack’s own Ma
 | `db` | `pgvector/pgvector:pg16` | none published | Health: `pg_isready`. Volume `pgdata`. `shm_size: 128mb`. |
 | `api` | `./api` | none in prod compose | `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --no-proxy-headers` (the app reads `X-Forwarded-For` itself, only from trusted proxies). Volume `uploads` → `/data/uploads`. `DATABASE_URL` assembled from `POSTGRES_*` (do not set in `.env`). SMTP to Compose service `mail:1025`. |
 | `web` | `./web` (nginx) | **`8082:80`** | Proxies `/api/` to `api:8000`. RAGged keeps `:8080`. `client_max_body_size 55m` (one file ≤ 10 MiB; **not** a 10×10 MB batch). Default `proxy_read_timeout` / `proxy_send_timeout` **600s**. A **sibling regex location** for generate (trailing slash optional) duplicates the **full** `/api/` proxy settings (not timeout-only — nginx regex locations do not inherit `proxy_pass`) with **2100s**. Outline stays on `/api/` (600s). Do not copy RAGged tests that treat 55m as a multi-file product limit. |
-| `mail` | `axllent/mailpit:v1.34.1` | **`127.0.0.1:8026:8025`** (UI only, loopback) | SMTP internal `mail:1025`, not published. UI and API require `MP_UI_AUTH` built from required `MAILPIT_USER` / `MAILPIT_PASSWORD`. Independent of ARPW Inbucket `:54324`. |
+| `mail` | `axllent/mailpit:v1.35.0` | **`127.0.0.1:8026:8025`** (UI only, loopback) | SMTP internal `mail:1025`, not published. UI and API require `MP_UI_AUTH` built from required `MAILPIT_USER` / `MAILPIT_PASSWORD`. Independent of ARPW Inbucket `:54324`. |
 
 Dev overlay (`docker-compose.dev.yml`): publish `api` as `127.0.0.1:8002:8000` (loopback only; those requests arrive from the bridge gateway, which is not a trusted proxy, so they share one auth budget) so host webpack-dev-server `127.0.0.1:3001` (loopback only, `xfwd`) can proxy `/api` (RAGged uses `:8001` / `:3000`). Dogfood remains nginx `:8082`. Mail UI is **`http://localhost:8026`**.
 
@@ -249,7 +249,7 @@ arpw-local/
 │   │       └── templates.py       # frozen type × section
 │   └── (no api/tests — pytest.ini testpaths = tests only)
 ├── web/
-│   ├── Dockerfile                 # node:20 build → nginx:1.27
+│   ├── Dockerfile                 # node:26 build → nginx:1.30
 │   ├── nginx.conf
 │   ├── webpack.config.js
 │   ├── package.json

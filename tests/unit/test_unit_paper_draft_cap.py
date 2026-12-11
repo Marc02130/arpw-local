@@ -43,6 +43,25 @@ SENTINEL = "HUGE_DRAFT_TEXT_SENTINEL"
 _PAPER_TYPE = "Case Study"
 
 
+def _replace_session_cookie(client, value: str) -> None:
+    """Put ``value`` on the cookie the client will actually send.
+
+    Login stores the session cookie on ``testserver.local``. ``cookies.set``
+    without a domain adds a second cookie that this host does not prefer, so
+    the previous account would stay signed in.
+    """
+    from app.config import settings
+
+    name = settings.COOKIE_NAME
+    jar = client.cookies.jar
+    existing = [cookie for cookie in list(jar) if cookie.name == name]
+    domain = existing[0].domain if existing else "testserver.local"
+    path = existing[0].path if existing else "/"
+    for cookie in existing:
+        jar.clear(cookie.domain, cookie.path, cookie.name)
+    client.cookies.set(name, value, domain=domain, path=path)
+
+
 def _user_id(client) -> uuid.UUID:
     response = client.get("/api/auth/me")
     assert response.status_code == 200, response.text
@@ -211,7 +230,7 @@ def test_cap_is_per_account(confirmed_client, postgres_url: str, monkeypatch) ->
     assert _count(postgres_url, other) == 1
     assert _count(postgres_url, owner) == PAPER_CAP
 
-    confirmed_client.cookies.set(settings.COOKIE_NAME, owner_cookie)
+    _replace_session_cookie(confirmed_client, owner_cookie)
     still_blocked = _create(confirmed_client, "owner still over cap")
     assert still_blocked.status_code == 413, still_blocked.text
     assert _count(postgres_url, owner) == PAPER_CAP
@@ -237,7 +256,7 @@ def test_regenerate_of_another_accounts_paper_creates_nothing(
     assert _count(postgres_url, owner) == 1
     assert _count(postgres_url, intruder) == PAPER_CAP
 
-    confirmed_client.cookies.set(settings.COOKIE_NAME, owner_cookie)
+    _replace_session_cookie(confirmed_client, owner_cookie)
     original = confirmed_client.get(f"/api/papers/{paper_id}")
     assert original.status_code == 200
     assert original.json()["version"] == 1
