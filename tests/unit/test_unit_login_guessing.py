@@ -157,7 +157,7 @@ def login_database_url() -> Iterator[str]:
         return
     if not shutil.which("docker"):
         pytest.skip("docker is not available")
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
 
     with PostgresContainer("pgvector/pgvector:pg16") as postgres:
         url = _psycopg_url(postgres.get_connection_url())

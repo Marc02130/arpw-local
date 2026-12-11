@@ -158,7 +158,7 @@ def database_url() -> Iterator[str]:
         yield url
         return
     if shutil.which("docker"):
-        from testcontainers.postgres import PostgresContainer
+        from testcontainers.community.postgres import PostgresContainer
 
         with PostgresContainer("pgvector/pgvector:pg16") as postgres:
             url = _psycopg_url(postgres.get_connection_url())

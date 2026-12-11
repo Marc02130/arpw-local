@@ -165,9 +165,9 @@ def _decode_text(data: bytes) -> str:
 
 def _extract_pdf_pages(data: bytes) -> list[str]:
     try:
-        import fitz
+        import pymupdf
 
-        doc = fitz.open(stream=data, filetype="pdf")
+        doc = pymupdf.open(stream=data, filetype="pdf")
         try:
             _check_page_count(doc.page_count)
             pages = _within_text_cap(page.get_text("text") or "" for page in doc)

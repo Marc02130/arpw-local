@@ -59,7 +59,7 @@ def postgres_url() -> Iterator[str]:
     if not shutil.which("docker"):
         pytest.skip("PostgreSQL is not reachable and docker is not available")
 
-    from testcontainers.postgres import PostgresContainer
+    from testcontainers.community.postgres import PostgresContainer
 
     with PostgresContainer("pgvector/pgvector:pg16") as postgres:
         url = _psycopg_url(postgres.get_connection_url())
