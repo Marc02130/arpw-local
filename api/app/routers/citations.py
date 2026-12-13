@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.deps import get_confirmed_user
+from app.deps import get_confirmed_user, slow_request_slot
 from app.models import User
 from app.routers.documents import ReferenceOut
 from app.services import bibliographic as bibliographic_service
@@ -23,7 +23,7 @@ class LookupBody(BaseModel):
     pmid: str | None = None
 
 
-@router.post("/lookup", response_model=ReferenceOut)
+@router.post("/lookup", response_model=ReferenceOut, dependencies=[Depends(slow_request_slot)])
 def lookup_citation(
     body: LookupBody,
     user: User = Depends(get_confirmed_user),

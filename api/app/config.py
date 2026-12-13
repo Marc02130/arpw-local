@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     EXTRACT_MEMORY_LIMIT_BYTES: int = 1_073_741_824
     EXTRACT_TIMEOUT_SECONDS: int = 120
     EXTRACT_CONCURRENCY: int = 2
+    # Per API process. Kept below the request thread pool (40) so slow uploads,
+    # searches, and drafts cannot occupy every worker thread; extra ones get 429.
+    SLOW_REQUEST_CONCURRENCY: int = 16
     STALE_PROCESSING_SECONDS: int = 600
     UPLOAD_ROOT: str = "/data/uploads"
     SMTP_HOST: str = "mail"

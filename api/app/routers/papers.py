@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-from app.deps import get_confirmed_user, get_owned_paper
+from app.deps import get_confirmed_user, get_owned_paper, slow_request_slot
 from app.models import PaperReference, User, UserPaper
 from app.services import pins as pins_service
 from app.services import retrieve as retrieve_service
@@ -349,7 +349,7 @@ def export_docx(
     )
 
 
-@router.post("/{paper_id}/retrieve")
+@router.post("/{paper_id}/retrieve", dependencies=[Depends(slow_request_slot)])
 def query_sources(
     body: RetrieveBody,
     paper: UserPaper = Depends(get_owned_paper),
@@ -458,7 +458,7 @@ def clear_interrogation(
     interrogate_service.clear_turns(session, paper.paper_id, user.id)
 
 
-@router.post("/{paper_id}/interrogation")
+@router.post("/{paper_id}/interrogation", dependencies=[Depends(slow_request_slot)])
 def post_interrogation(
     body: InterrogateBody,
     paper: UserPaper = Depends(get_owned_paper),
@@ -509,7 +509,7 @@ class OutlineBody(BaseModel):
     research_prompt: str = Field(default="", max_length=MAX_PROMPT_CHARS)
 
 
-@router.post("/{paper_id}/outline")
+@router.post("/{paper_id}/outline", dependencies=[Depends(slow_request_slot)])
 def post_outline(
     body: OutlineBody,
     paper: UserPaper = Depends(get_owned_paper),
@@ -540,7 +540,7 @@ def post_outline(
     return {"outline": text, "paper_id": str(paper.paper_id)}
 
 
-@router.post("/{paper_id}/generate")
+@router.post("/{paper_id}/generate", dependencies=[Depends(slow_request_slot)])
 def post_generate(
     body: GenerateBody,
     paper: UserPaper = Depends(get_owned_paper),

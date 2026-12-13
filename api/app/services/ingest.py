@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.db import release_connection
 from app.models import Example, ExampleVector, Reference, ReferenceVector, User
 from app.services import classify, embeddings as embeddings_service
 from app.services import chunk as chunk_service
@@ -19,6 +20,7 @@ def _now() -> datetime:
 
 
 def ingest_reference(session: Session, doc: Reference, data: bytes, kind: str) -> None:
+    release_connection(session)
     try:
         chunks = _prepare_chunks(data, kind)
         vectors = embeddings_service.embed_texts([c.text for c in chunks])
@@ -54,6 +56,7 @@ def ingest_reference(session: Session, doc: Reference, data: bytes, kind: str) -
 
 
 def ingest_example(session: Session, doc: Example, data: bytes, kind: str) -> None:
+    release_connection(session)
     try:
         chunks = _prepare_chunks(data, kind)
         vectors = embeddings_service.embed_texts([c.text for c in chunks])

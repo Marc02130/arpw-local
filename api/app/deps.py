@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import threading
 import uuid
+from collections.abc import Iterator
 
 import jwt
 from fastapi import Depends, HTTPException, Request
@@ -48,6 +50,19 @@ def get_confirmed_user(user: User = Depends(get_current_user)) -> User:
             },
         )
     return user
+
+
+_slow_slots = threading.BoundedSemaphore(settings.SLOW_REQUEST_CONCURRENCY)
+
+
+def slow_request_slot() -> Iterator[None]:
+    """Refuse instead of queueing when too many slow requests are already running."""
+    if not _slow_slots.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Server is busy. Try again shortly.")
+    try:
+        yield
+    finally:
+        _slow_slots.release()
 
 
 def get_owned_paper(

@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.db import release_connection
 from app.models import PaperReference, Reference, User, UserPaper
 from app.services import attribution as attribution_service
 from app.services import chat as chat_service
@@ -126,11 +127,13 @@ def generate_paper(
             _style_block(examples),
             paper.outline or "",
         )
+        release_connection(session)
         raw = chat_service.complete(prompt, user, row)
         text = citations_service.strip_unknown_citations(raw, allowed)
         section_attr = attribution_service.attribute_sentences(text, section, numbered)
         uncited = attribution_service.uncited_sentences(section_attr)
         if numbered and uncited:
+            release_connection(session)
             repaired = chat_service.complete(
                 _repair_prompt(
                     section,

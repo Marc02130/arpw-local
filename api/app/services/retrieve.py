@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.db import release_connection
 from app.services import classify
 from app.services import embeddings as embeddings_service
 from app.services.pins import list_pins
@@ -43,6 +44,7 @@ def _match(
     prefer_section: str | None,
     k: int = MATCH_COUNT,
 ) -> list[Passage]:
+    release_connection(session)
     vectors = embeddings_service.embed_texts([query])
     if not vectors:
         return []
@@ -195,6 +197,7 @@ def _match_examples(
     query: str,
     k: int,
 ) -> list[Passage]:
+    release_connection(session)
     vectors = embeddings_service.embed_texts([query])
     if not vectors:
         return []
