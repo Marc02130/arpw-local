@@ -14,7 +14,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, select, update
+from sqlalchemy import DateTime, Text, and_, false, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -132,6 +132,59 @@ def _issue_token(session: Session, user_id, purpose: str) -> str:
     return raw
 
 
+def _issue_recovery_token(
+    session: Session, request: Request, email: str, purpose: str, *, confirmed: bool
+) -> tuple[str, str] | None:
+    """Issue a ``purpose`` token for ``email`` if its account's confirmation matches.
+
+    Returns ``(address, raw_token)`` to mail, or None. Unknown addresses and
+    accounts in the other state run the same statements and commits as the
+    matching account, so neither the response nor the database round trips
+    behind it depend on which one the address is. The insert itself checks the account state, and its result
+    alone decides whether older tokens are retired and mail is sent.
+    """
+    user = session.scalar(select(User).where(User.email == email))
+    user_id, address = (user.id, user.email) if user is not None else (None, email)
+    under_rate = _under_email_rate(session, user_id)
+    attempt = _reserve_email(session, request)
+    if attempt is None:
+        return None
+    raw = new_email_token()
+    state = User.email_confirmed_at.is_not(None) if confirmed else User.email_confirmed_at.is_(None)
+    eligible = and_(User.id == user_id, state) if under_rate else false()
+    token_id = session.scalar(
+        insert(EmailToken)
+        .from_select(
+            ["user_id", "purpose", "token_hash", "expires_at"],
+            select(
+                User.id,
+                literal(purpose, Text),
+                literal(hash_email_token(raw), Text),
+                literal(
+                    _now() + timedelta(seconds=settings.EMAIL_TOKEN_TTL_SECONDS),
+                    DateTime(timezone=True),
+                ),
+            ).where(eligible),
+        )
+        .returning(EmailToken.id)
+    )
+    session.execute(
+        update(EmailToken)
+        .where(
+            EmailToken.user_id == user_id,
+            EmailToken.purpose == purpose,
+            EmailToken.used_at.is_(None),
+            EmailToken.id != token_id if token_id is not None else false(),
+        )
+        .values(used_at=_now())
+    )
+    rate_limit.attach_user(session, attempt, user_id if token_id is not None else None)
+    session.commit()
+    if token_id is None:
+        return None
+    return address, raw
+
+
 @router.post("/register", response_model=RegisterOut, status_code=status.HTTP_201_CREATED)
 def register(
     body: RegisterBody,
@@ -231,17 +284,9 @@ def resend_confirmation(
     session: Session = Depends(get_db),
 ) -> dict[str, str]:
     email = body.email.strip().lower()
-    user = session.scalar(select(User).where(User.email == email))
-    if (
-        user is not None
-        and user.email_confirmed_at is None
-        and _under_email_rate(session, user.id)
-        and (attempt := _reserve_email(session, request)) is not None
-    ):
-        rate_limit.attach_user(session, attempt, user.id)
-        raw = _issue_token(session, user.id, "confirm")
-        session.commit()
-        background.add_task(send_confirm_email, user.email, raw)
+    issued = _issue_recovery_token(session, request, email, "confirm", confirmed=False)
+    if issued is not None:
+        background.add_task(send_confirm_email, *issued)
     return {"detail": _GENERIC_RESEND}
 
 
@@ -274,17 +319,9 @@ def forgot_password(
     session: Session = Depends(get_db),
 ) -> dict[str, str]:
     email = body.email.strip().lower()
-    user = session.scalar(select(User).where(User.email == email))
-    if (
-        user is not None
-        and user.email_confirmed_at is not None
-        and _under_email_rate(session, user.id)
-        and (attempt := _reserve_email(session, request)) is not None
-    ):
-        rate_limit.attach_user(session, attempt, user.id)
-        raw = _issue_token(session, user.id, "reset")
-        session.commit()
-        background.add_task(send_reset_email, user.email, raw)
+    issued = _issue_recovery_token(session, request, email, "reset", confirmed=True)
+    if issued is not None:
+        background.add_task(send_reset_email, *issued)
     return {"detail": _GENERIC_FORGOT}
 
 
