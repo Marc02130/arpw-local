@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import get_db
-from app.deps import get_confirmed_user
+from app.deps import get_confirmed_user, slow_request_slot
 from app.models import CITATION_TEXT_MAX, Example, Reference, User
 from app.services import extract as extract_service
 from app.services import files as files_service
@@ -112,7 +112,12 @@ def list_references(
     )
 
 
-@router.post("/references", response_model=ReferenceOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/references",
+    response_model=ReferenceOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(slow_request_slot)],
+)
 def upload_reference(
     request: Request,
     file: UploadFile = File(...),
@@ -230,7 +235,12 @@ def list_examples(
     )
 
 
-@router.post("/examples", response_model=ExampleOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/examples",
+    response_model=ExampleOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(slow_request_slot)],
+)
 def upload_example(
     request: Request,
     file: UploadFile = File(...),

@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.db import release_connection
 from app.models import InterrogationTurn, User
 from app.services import chat as chat_service
 from app.services import citations as citations_service
@@ -96,6 +97,9 @@ def interrogate(
             prompt = build_prompt(
                 question, citations_service.format_sources_for_prompt(numbered)
             )
+            # _reserve_turns committed and expired the row; load it before releasing.
+            session.refresh(row)
+            release_connection(session)
             raw = chat_service.complete(prompt, user, row)
             answer = citations_service.strip_unknown_citations(
                 raw, citations_service.allowed_sid_set(numbered)

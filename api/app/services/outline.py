@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.db import release_connection
 from app.models import User, UserPaper
 from app.services import chat as chat_service
 from app.services import citations as citations_service
@@ -74,6 +75,7 @@ def generate_outline(
     prompt = build_outline_prompt(
         paper_type, sections, topic, citations_service.format_sources_for_prompt(numbered)
     )
+    release_connection(session)
     raw = chat_service.complete(prompt, user, row)
     outline = citations_service.strip_unknown_citations(
         raw, citations_service.allowed_sid_set(numbered)

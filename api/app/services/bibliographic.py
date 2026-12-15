@@ -7,6 +7,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db import release_connection
 from app.models import CITATION_TEXT_MAX, Reference, ReferenceVector
 
 DOI_RE = re.compile(r"\b10\.\d{4,}/[^\s\]>)+,'\"]+", re.I)
@@ -88,6 +89,7 @@ def fill_citation(session: Session, doc: Reference) -> None:
     doi = extract_doi(sample)
     if not doi:
         return
+    release_connection(session)
     record, citation = lookup_crossref(doi)
     if not citation or len(citation) > CITATION_TEXT_MAX:
         return
@@ -105,6 +107,7 @@ def lookup_for_file(session: Session, user_id: UUID, file_id: UUID | None, doi: 
     target_doi = (doi or "").strip() or extract_doi(_sample_text(session, doc.file_id))
     if not target_doi:
         raise ValueError("No DOI found")
+    release_connection(session)
     record, citation = lookup_crossref(target_doi)
     if not citation:
         raise ValueError("Lookup failed")
