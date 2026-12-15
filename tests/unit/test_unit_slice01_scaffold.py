@@ -45,7 +45,7 @@ def test_ready_is_sync_select_one() -> None:
 
 def test_default_compose_publishes_8082_and_mailpit() -> None:
     services = _compose()["services"]
-    assert services["web"]["ports"] == ["8082:80"]
+    assert services["web"]["ports"] == ["127.0.0.1:8082:80"]
     assert services["mail"]["ports"] == ["127.0.0.1:8026:8025"]
     assert services["api"]["environment"]["SMTP_HOST"] == "mail"
     assert str(services["api"]["environment"]["SMTP_PORT"]) == "1025"
