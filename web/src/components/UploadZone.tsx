@@ -102,7 +102,7 @@ export const UploadZone: React.FC<Props> = ({ kind, existingCount, cap, onChange
         role={UPLOAD_ZONE_ROLE}
         tabIndex={busy ? -1 : 0}
         disabled={busy}
-        className="border border-dashed rounded px-4 py-6 w-full text-sm text-gray-600 disabled:opacity-50"
+        className="border border-dashed rounded-sm px-4 py-6 w-full text-sm text-gray-600 disabled:opacity-50"
         onClick={() => inputRef.current?.click()}
         onKeyDown={(e) => {
           if (!isActivateKey(e.key) || busy) return;

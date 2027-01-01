@@ -113,10 +113,10 @@ export const Generate: React.FC = () => {
           Interrogate
         </Link>
       </p>
-      <div className="bg-white rounded shadow p-6 space-y-4">
+      <div className="bg-white rounded-sm shadow-sm p-6 space-y-4">
         <h1 className="text-xl font-semibold">Prompt</h1>
         {hasChatKey ? null : (
-          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-sm px-3 py-2">
             No chat key saved.{' '}
             <Link className="text-primary-600" to="/profile">
               Paste an API key on Profile
@@ -128,7 +128,7 @@ export const Generate: React.FC = () => {
         <label className="block text-sm">
           Title
           <input
-            className="mt-1 w-full border rounded px-3 py-2"
+            className="mt-1 w-full border rounded-sm px-3 py-2"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => void persist({ title })}
@@ -138,7 +138,7 @@ export const Generate: React.FC = () => {
           Paper Type
           <select
             id={GENERATE_PAPER_TYPE_ID}
-            className="mt-1 w-full border rounded px-3 py-2"
+            className="mt-1 w-full border rounded-sm px-3 py-2"
             value={paperType}
             onChange={(e) => {
               setPaperType(e.target.value);
@@ -157,7 +157,7 @@ export const Generate: React.FC = () => {
             Citation Style
             <select
               id={GENERATE_CITATION_STYLE_ID}
-              className="mt-1 w-full border rounded px-3 py-2"
+              className="mt-1 w-full border rounded-sm px-3 py-2"
               value={citationStyle}
               onChange={(e) => {
                 setCitationStyle(e.target.value);
@@ -175,7 +175,7 @@ export const Generate: React.FC = () => {
             Output Format
             <select
               id={GENERATE_OUTPUT_FORMAT_ID}
-              className="mt-1 w-full border rounded px-3 py-2"
+              className="mt-1 w-full border rounded-sm px-3 py-2"
               value={outputFormat}
               onChange={(e) => {
                 setOutputFormat(e.target.value);
@@ -209,7 +209,7 @@ export const Generate: React.FC = () => {
           Research prompt
           <textarea
             id={GENERATE_PROMPT_ID}
-            className="mt-1 w-full border rounded px-3 py-2 min-h-[8rem]"
+            className="mt-1 w-full border rounded-sm px-3 py-2 min-h-[8rem]"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             onBlur={() => void persist({ research_prompt: prompt })}
@@ -220,7 +220,7 @@ export const Generate: React.FC = () => {
             type="button"
             id={QUERY_SOURCES_BUTTON_ID}
             disabled={busy || !prompt.trim()}
-            className="border rounded px-4 py-2 text-sm disabled:opacity-50"
+            className="border rounded-sm px-4 py-2 text-sm disabled:opacity-50"
             onClick={() => void querySources()}
           >
             {busy ? 'Working…' : 'Query sources'}
@@ -229,7 +229,7 @@ export const Generate: React.FC = () => {
             type="button"
             id={GENERATE_OUTLINE_BUTTON_ID}
             disabled={busy || !prompt.trim() || sections.length === 0 || !hasChatKey}
-            className="border rounded px-4 py-2 text-sm disabled:opacity-50"
+            className="border rounded-sm px-4 py-2 text-sm disabled:opacity-50"
             onClick={() => {
               if (!paperId) return;
               setBusy(true);
@@ -251,7 +251,7 @@ export const Generate: React.FC = () => {
             type="button"
             id={GENERATE_BUTTON_ID}
             disabled={busy || !prompt.trim() || sections.length === 0 || !hasChatKey}
-            className="bg-primary-600 text-white rounded px-4 py-2 text-sm disabled:opacity-50"
+            className="bg-primary-600 text-white rounded-sm px-4 py-2 text-sm disabled:opacity-50"
             onClick={() => {
               if (!paperId) return;
               setBusy(true);
@@ -279,7 +279,7 @@ export const Generate: React.FC = () => {
         </div>
       </div>
       {outline ? (
-        <div className="bg-white rounded shadow p-6">
+        <div className="bg-white rounded-sm shadow-sm p-6">
           <h2 className="font-medium mb-2" id={PAPER_OUTLINE_ID}>
             Outline
           </h2>
@@ -291,7 +291,7 @@ export const Generate: React.FC = () => {
         </p>
       )}
       {draft ? (
-        <div className="bg-white rounded shadow p-6 space-y-3">
+        <div className="bg-white rounded-sm shadow-sm p-6 space-y-3">
           <h2 className="font-medium">Draft</h2>
           {warnings.map((w) => (
             <p key={w.message} className="text-sm text-amber-700">
@@ -303,11 +303,11 @@ export const Generate: React.FC = () => {
         </div>
       ) : null}
       {pins.length ? (
-        <div className="bg-white rounded shadow p-6">
+        <div className="bg-white rounded-sm shadow-sm p-6">
           <h2 className="font-medium mb-3">Pinned ({pins.length})</h2>
           <ul className="space-y-3 text-sm">
             {pins.map((pin) => (
-              <li key={pin.pin_id} className="border rounded p-3">
+              <li key={pin.pin_id} className="border rounded-sm p-3">
                 <div className="flex justify-between gap-3">
                   <p className="text-xs text-gray-500">
                     {pin.source_role} · {pin.target_section || 'any section'} · {pin.file_name}
@@ -331,13 +331,13 @@ export const Generate: React.FC = () => {
         </div>
       ) : null}
       {passages.length ? (
-        <div className="bg-white rounded shadow p-6">
+        <div className="bg-white rounded-sm shadow-sm p-6">
           <h2 className="font-medium mb-3">Retrieved passages ({passages.length})</h2>
           <ul className="space-y-3 text-sm">
             {passages.map((p) => {
               const pinned = pins.some((pin) => pin.vector_id === p.vector_id) || p.pinned;
               return (
-                <li key={p.vector_id} className="border rounded p-3">
+                <li key={p.vector_id} className="border rounded-sm p-3">
                   <div className="flex justify-between gap-3">
                     <p className="text-xs text-gray-500 mb-1">
                       {pinned ? 'pinned · ' : ''}

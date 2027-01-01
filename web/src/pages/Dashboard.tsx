@@ -42,7 +42,7 @@ export const Dashboard: React.FC = () => {
 
   return (
     <div className="max-w-3xl mx-auto p-8 space-y-8">
-      <div className="bg-white rounded shadow p-6">
+      <div className="bg-white rounded-sm shadow-sm p-6">
         <h1 className="text-xl font-semibold">Dashboard</h1>
         <p className="mt-2 text-sm text-gray-600">Signed in as {user?.email}</p>
         <p className="mt-2 text-sm text-gray-500">
@@ -59,17 +59,17 @@ export const Dashboard: React.FC = () => {
         ) : null}
       </div>
 
-      <section className="bg-white rounded shadow p-6 space-y-3">
+      <section className="bg-white rounded-sm shadow-sm p-6 space-y-3">
         <h2 className="font-medium">Start a paper</h2>
         <div className="flex flex-wrap gap-2">
           <input
-            className="border rounded px-3 py-2 flex-1 min-w-[12rem]"
+            className="border rounded-sm px-3 py-2 flex-1 min-w-[12rem]"
             placeholder="Title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
           <select
-            className="border rounded px-3 py-2"
+            className="border rounded-sm px-3 py-2"
             value={paperType}
             onChange={(e) => setPaperType(e.target.value)}
           >
@@ -81,7 +81,7 @@ export const Dashboard: React.FC = () => {
           </select>
           <button
             type="button"
-            className="bg-primary-600 text-white rounded px-4 py-2 text-sm"
+            className="bg-primary-600 text-white rounded-sm px-4 py-2 text-sm"
             onClick={() => {
               setPaperError(null);
               void papersApi
@@ -127,7 +127,7 @@ export const Dashboard: React.FC = () => {
         )}
       </section>
 
-      <section className="bg-white rounded shadow p-6 space-y-3">
+      <section className="bg-white rounded-sm shadow-sm p-6 space-y-3">
         <h2 className="font-medium">Supporting papers (literature) · {literature.length}/500</h2>
         <UploadZone kind="literature" existingCount={literature.length} cap={500} onChanged={reload} />
         <FileList
@@ -137,7 +137,7 @@ export const Dashboard: React.FC = () => {
         />
       </section>
 
-      <section className="bg-white rounded shadow p-6 space-y-3">
+      <section className="bg-white rounded-sm shadow-sm p-6 space-y-3">
         <h2 className="font-medium">Original research (primary) · {primary.length}/100</h2>
         <UploadZone kind="primary" existingCount={primary.length} cap={100} onChanged={reload} />
         <FileList
@@ -147,7 +147,7 @@ export const Dashboard: React.FC = () => {
         />
       </section>
 
-      <section className="bg-white rounded shadow p-6 space-y-3">
+      <section className="bg-white rounded-sm shadow-sm p-6 space-y-3">
         <h2 className="font-medium">Style examples · {examples.length}/10</h2>
         <UploadZone kind="example" existingCount={examples.length} cap={10} onChanged={reload} />
         {examples.length === 0 ? (

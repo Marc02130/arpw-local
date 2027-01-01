@@ -59,7 +59,7 @@ export const Login: React.FC = () => {
           <label className="block text-sm">
             Full name
             <input
-              className="mt-1 w-full border rounded px-3 py-2"
+              className="mt-1 w-full border rounded-sm px-3 py-2"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               autoComplete="name"
@@ -70,7 +70,7 @@ export const Login: React.FC = () => {
           Email
           <input
             id="email"
-            className="mt-1 w-full border rounded px-3 py-2"
+            className="mt-1 w-full border rounded-sm px-3 py-2"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -81,7 +81,7 @@ export const Login: React.FC = () => {
           Password
           <input
             id="password"
-            className="mt-1 w-full border rounded px-3 py-2"
+            className="mt-1 w-full border rounded-sm px-3 py-2"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -92,7 +92,7 @@ export const Login: React.FC = () => {
           <label className="block text-sm">
             Confirm password
             <input
-              className="mt-1 w-full border rounded px-3 py-2"
+              className="mt-1 w-full border rounded-sm px-3 py-2"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -103,7 +103,7 @@ export const Login: React.FC = () => {
         <button
           type="submit"
           disabled={busy}
-          className="w-full bg-primary-600 text-white rounded py-2 disabled:opacity-50"
+          className="w-full bg-primary-600 text-white rounded-sm py-2 disabled:opacity-50"
         >
           {busy ? 'Working…' : signUp ? 'Sign up' : 'Sign in'}
         </button>

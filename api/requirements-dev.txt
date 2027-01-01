@@ -1,4 +1,4 @@
 -r requirements.txt
 pytest>=9.2,<10
-pyyaml>=6.0.4,<7
-testcontainers[postgres]>=4.15,<5
+pyyaml>=6.0.5,<7
+testcontainers[postgres]>=4.16,<5

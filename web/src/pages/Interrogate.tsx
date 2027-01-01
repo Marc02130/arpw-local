@@ -87,7 +87,7 @@ export const Interrogate: React.FC = () => {
         </Link>
         <span className="font-medium">Interrogate</span>
       </p>
-      <div className="bg-white rounded shadow p-6 space-y-4">
+      <div className="bg-white rounded-sm shadow-sm p-6 space-y-4">
         <h1 className="text-xl font-semibold">Interrogate</h1>
         <p className="text-sm text-gray-600">
           Ask your supporting papers. Include original research or style examples if you need them —
@@ -107,7 +107,7 @@ export const Interrogate: React.FC = () => {
           ))}
         </div>
         <textarea
-          className="w-full border rounded px-3 py-2 min-h-[6rem]"
+          className="w-full border rounded-sm px-3 py-2 min-h-[6rem]"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask a question of the corpus"
@@ -115,7 +115,7 @@ export const Interrogate: React.FC = () => {
         <button
           type="button"
           disabled={busy || !question.trim()}
-          className="bg-primary-600 text-white rounded px-4 py-2 text-sm disabled:opacity-50"
+          className="bg-primary-600 text-white rounded-sm px-4 py-2 text-sm disabled:opacity-50"
           onClick={() => void ask()}
         >
           {busy ? 'Asking…' : 'Ask'}
@@ -137,18 +137,18 @@ export const Interrogate: React.FC = () => {
           </button>
         ) : null}
         {turns.map((turn, i) => (
-          <div key={i} className="bg-white rounded shadow p-4 text-sm">
+          <div key={i} className="bg-white rounded-sm shadow-sm p-4 text-sm">
             <p className="text-xs text-gray-500 mb-1">{turn.role}</p>
             <p className="whitespace-pre-wrap">{turn.content}</p>
           </div>
         ))}
       </div>
       {lastPassages.length ? (
-        <div className="bg-white rounded shadow p-6">
+        <div className="bg-white rounded-sm shadow-sm p-6">
           <h2 className="font-medium mb-3">Passages</h2>
           <ul className="space-y-3 text-sm">
             {lastPassages.map((p) => (
-              <li key={p.vector_id} className="border rounded p-3">
+              <li key={p.vector_id} className="border rounded-sm p-3">
                 <div className="flex justify-between gap-3">
                   <p className="text-xs text-gray-500">
                     {p.source_role} · {p.section || 'Unknown'}

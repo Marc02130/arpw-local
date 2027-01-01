@@ -87,10 +87,10 @@ export const Profile: React.FC = () => {
 
   return (
     <div className="max-w-xl mx-auto p-8">
-      <div className="bg-white rounded shadow p-6 space-y-8">
+      <div className="bg-white rounded-sm shadow-sm p-6 space-y-8">
         <h1 className="text-xl font-semibold">Profile</h1>
         {llm && !(llm.openai.configured || llm.xai.configured || llm.anthropic.configured) ? (
-          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-sm px-3 py-2">
             No chat key saved. Paste one below to interrogate or generate. Uploads still work without a key.
           </p>
         ) : null}
@@ -101,19 +101,19 @@ export const Profile: React.FC = () => {
           <h2 className="text-sm font-medium text-gray-800">Account</h2>
           <label className="block text-sm text-gray-600">
             Email
-            <input className="mt-1 w-full border rounded px-3 py-2 bg-gray-50" value={user?.email || ''} readOnly />
+            <input className="mt-1 w-full border rounded-sm px-3 py-2 bg-gray-50" value={user?.email || ''} readOnly />
           </label>
           <label className="block text-sm text-gray-600">
             Full name
             <input
-              className="mt-1 w-full border rounded px-3 py-2"
+              className="mt-1 w-full border rounded-sm px-3 py-2"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
             />
           </label>
           <button
             type="button"
-            className="bg-primary-600 text-white rounded px-4 py-2 text-sm disabled:opacity-50"
+            className="bg-primary-600 text-white rounded-sm px-4 py-2 text-sm disabled:opacity-50"
             disabled={busy}
             onClick={() => void saveName()}
           >
@@ -180,7 +180,7 @@ export const Profile: React.FC = () => {
           </fieldset>
           <button
             type="button"
-            className="bg-primary-600 text-white rounded px-4 py-2 text-sm disabled:opacity-50"
+            className="bg-primary-600 text-white rounded-sm px-4 py-2 text-sm disabled:opacity-50"
             disabled={busy}
             onClick={() => void saveKeys()}
           >
