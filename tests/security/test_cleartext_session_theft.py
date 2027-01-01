@@ -33,7 +33,7 @@ import pytest
 
 from tests.paths import ENV_EXAMPLE, ROOT
 
-BUSYBOX_IMAGE = "python:3.12-slim"
+BUSYBOX_IMAGE = "python:3.14-slim"
 SINK_NAME = "arpw-chat-sink"
 SINK_PORT = 8765
 DRAFT_MARKER = "draftmarkeralpha"
