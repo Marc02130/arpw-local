@@ -56,7 +56,7 @@ export const Library: React.FC = () => {
       <h1 className="text-xl font-semibold">Library</h1>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-      <section className="bg-white rounded shadow p-6">
+      <section className="bg-white rounded-sm shadow-sm p-6">
         <h2 className="font-medium mb-3">Papers</h2>
         {shown.length === 0 ? (
           <p className="text-sm text-gray-500">No drafts yet.</p>
@@ -170,7 +170,7 @@ export const Library: React.FC = () => {
         ) : null}
       </section>
 
-      <section className="bg-white rounded shadow p-6">
+      <section className="bg-white rounded-sm shadow-sm p-6">
         <h2 className="font-medium mb-3">Source citations</h2>
         {shownSources.length === 0 ? (
           <p className="text-sm text-gray-500">No references uploaded.</p>
@@ -213,12 +213,12 @@ const CitationRow: React.FC<{
     setText(src.citation_text || '');
   }, [src.citation_text]);
   return (
-    <li className="border rounded p-3 space-y-2">
+    <li className="border rounded-sm p-3 space-y-2">
       <p className="font-medium">
         {src.file_name} · {src.source_role}
       </p>
       <textarea
-        className="w-full border rounded px-2 py-1 min-h-[4rem]"
+        className="w-full border rounded-sm px-2 py-1 min-h-[4rem]"
         maxLength={4000}
         value={text}
         onChange={(e) => setText(e.target.value)}

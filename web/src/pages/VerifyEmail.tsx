@@ -41,7 +41,7 @@ export const VerifyEmail: React.FC = () => {
       </p>
       <button
         type="button"
-        className="mt-4 w-full border rounded py-2 disabled:opacity-50"
+        className="mt-4 w-full border rounded-sm py-2 disabled:opacity-50"
         disabled={!email || busy}
         onClick={() => void onResend()}
       >

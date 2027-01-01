@@ -41,7 +41,7 @@ export const ForgotPassword: React.FC = () => {
           <label className="block text-sm">
             Email
             <input
-              className="mt-1 w-full border rounded px-3 py-2"
+              className="mt-1 w-full border rounded-sm px-3 py-2"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -50,7 +50,7 @@ export const ForgotPassword: React.FC = () => {
           <button
             type="submit"
             disabled={busy}
-            className="w-full bg-primary-600 text-white rounded py-2"
+            className="w-full bg-primary-600 text-white rounded-sm py-2"
           >
             Send reset link
           </button>

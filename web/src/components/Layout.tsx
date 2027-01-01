@@ -38,7 +38,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <label className="flex items-center gap-2 text-gray-600">
               Chat
               <select
-                className="border rounded px-2 py-1"
+                className="border rounded-sm px-2 py-1"
                 value={llm.chat_provider}
                 onChange={(e) => void onProvider(e.target.value as LlmProvider)}
               >
